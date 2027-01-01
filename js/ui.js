@@ -1,6 +1,6 @@
 // Small helpers for building screens. All text goes in as text, never as HTML.
 import { bandName, bandLoad, videoFor } from './plan.js';
-export const VERSION = '1.3.0'; // the same as in sw.js
+export const VERSION = '1.4.0'; // the same as in sw.js
 
 export function h(tag, props, ...kids) {
   const [name, ...cls] = tag.split('.'), el = document.createElement(name || 'div');
@@ -26,7 +26,7 @@ export function svg(tag, attrs = {}, ...kids) {
 const ICONS = {
   today: 'M7.5 4v7M16.5 4v7M3 4h18M7.5 20a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9M16.5 20a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9',
   plan: 'M4 20h4v-4h4v-4h4V8h4V4', log: 'M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
-  back: 'M14.5 5.5 8 12l6.5 6.5', next: 'M9.5 5.5 16 12l-6.5 6.5', check: 'M5 12.5 10 17.5 19.5 7', close: 'M6 6l12 12M18 6 6 18', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5v14M16 5v14',
+  back: 'M14.5 5.5 8 12l6.5 6.5', next: 'M9.5 5.5 16 12l-6.5 6.5', check: 'M5 12.5 10 17.5 19.5 7', close: 'M6 6l12 12M18 6 6 18', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5v14M16 5v14', voice: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11', mute: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5',
 };
 export const icon = name => svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }));
 

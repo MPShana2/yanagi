@@ -26,6 +26,13 @@ Three full-body strength days and two stretch days a week. You can move the days
 - **Minimum workout:** one set of everything, about 20 minutes, for days when a full session isn't happening.
 - **Calendar reminders:** set a usual time in **Plan** and download a calendar file with your training days.
 
+## Instructor and extras
+
+- **Spoken instructor:** runs a whole workout by voice, from warm-up to cool-down. It explains each exercise, counts reps and rests, and logs each set as done. Stop a set early, or correct the number during the rest, if you did fewer. It uses the device's own voices, so nothing is sent anywhere.
+- **Mini sessions:** one to four minutes, any time of day. They're logged but never change your targets.
+- **How hard was it:** easy raises every set next time, very hard keeps the targets where they are.
+- **Personal bests, a monthly look back, and optional challenges** are worked out from your log.
+
 ## Good to know
 
 - Sync is one file, `log.json`, in the private repo. Every sync is a commit, so older versions stay in its history.
@@ -34,6 +41,8 @@ Three full-body strength days and two stretch days a week. You can move the days
 - Other apps on the same `github.io` address share the browser's storage. When removing one, leave "Also clear data" unticked.
 
 ## How it's built
+
+`js/script.js` writes what the instructor does and says, `js/runner.js` plays it, and `js/voice.js` speaks it.
 
 Plain HTML, CSS and JavaScript with no build step.
 

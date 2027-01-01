@@ -3,6 +3,7 @@ import { state, settings } from '../store.js';
 import * as sync from '../sync.js';
 import { encode, decode } from '../merge.js';
 import { iso } from '../coach.js';
+import { say, hush, voices, canSpeak } from '../voice.js';
 import { h, toast, dialog, VERSION } from '../ui.js';
 
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
@@ -53,6 +54,13 @@ function syncBox() {
   return h('div.stack', h('p', 'Connected to ', link(`https://github.com/${state.gh.owner}/${state.gh.repo}`, `${state.gh.owner}/${state.gh.repo}`), '.'), line, h('div.actions', h('button', { type: 'button', onclick: () => sync.syncNow() }, 'Sync now'), h('button.plain', { type: 'button', onclick: addDevice }, 'Connect another device'),
     h('button.link', { type: 'button', onclick: async () => { if (await dialog('Disconnect this device?', h('p', 'Your log stays here and in the repo, but they stop syncing.'), [['', 'Cancel', '.plain'], ['ok', 'Disconnect', '.danger']]) === 'ok') { await store.setGh(null); sync.syncNow(); redraw(); } } }, 'Disconnect')));
 }
+function voiceCard(local) {
+  const pick = (key, label, list, now) => h('label.field', label, h('select', { name: key, onchange: async e => { await store.setLocal(key, typeof now === 'number' ? Number(e.target.value) : e.target.value); if (key !== 'pace') hear(); } }, list.map(([v, t]) => h('option', { value: String(v), selected: v === now }, t))));
+  const hear = () => { hush(); say('Squat. Set 2 of 3, 6 reps. Push your knees out in line with your toes. Three. Two. One. Go.', { always: true }); };
+  const fields = h('div.fields'), draw = () => fields.replaceChildren(pick('voiceId', 'Voice', [['', 'Best match on this device'], ...voices().map(v => [v.voiceURI, `${v.name.replace(/^Microsoft |^Google /, '')} (${v.lang})`])], state.local.voiceId), pick('voiceRate', 'Talking speed', [[0.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']], state.local.voiceRate), pick('pace', 'Counting speed', [[1.25, 'Slower'], [1, 'Normal'], [0.85, 'Faster']], state.local.pace));
+  draw(); globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (fields.isConnected && !fields.contains(document.activeElement)) draw(); }, { once: true });
+  return h('section.card', h('h2', 'Instructor'), canSpeak() ? [local('guide', 'Talk me through workouts'), local('voice', 'Speak out loud, in workouts, minis and stretching'), fields, h('p.quiet', 'The voices come from this device, so they work offline. These choices stay on this device.'), h('div.actions', h('button.plain', { type: 'button', onclick: hear }, 'Hear it'))] : h('p', 'This browser can’t speak. The instructor will beep instead.'));
+}
 export function settingsView(install) {
   const local = (key, text) => h('label.tick', h('input', { type: 'checkbox', checked: state.local[key], onchange: e => store.setLocal(key, e.target.checked) }), h('span', text));
   const rest = (key, text) => h('label.field', text, h('select', { name: key, onchange: async e => { await store.setSetting(key, Number(e.target.value)); toast('Saved.'); } }, [45, 60, 90, 120, 150, 180].map(n => h('option', { value: String(n), selected: settings()[key] === n }, `${n} seconds`))));
@@ -61,6 +69,7 @@ export function settingsView(install) {
     install && h('section.card', h('h2', 'Install the app'), h('p', 'Opens in its own window and works without a connection.'), h('div.actions', h('button', { type: 'button', onclick: install }, 'Install'))),
     h('section.card', h('h2', 'Sync'), state.gh ? syncBox() : [h('details', h('summary', 'Yanagi is already set up on another device'), joinBox()), h('details', { open: !matchMedia('(pointer: coarse)').matches }, h('summary', 'This is my first device'), connectForm())]),
     h('section.card', h('h2', 'Workouts'), h('div.fields', rest('rest', 'Rest in pairs'), rest('restCore', 'Rest in core')), local('sound', 'Beep when a timer ends'), local('buzz', 'Vibrate when a timer ends')),
+    voiceCard(local),
     h('section.card', h('h2', 'Look'), h('label.field', 'Theme', h('select', { name: 'theme', onchange: e => store.setLocal('theme', e.target.value) }, [['auto', 'Same as device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('option', { value: v, selected: state.local.theme === v }, t))))),
     h('section.card', h('h2', 'Backup'), h('div.actions', h('button.plain', { type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([encode(state.log)], { type: 'application/json' })), download: `yanagi-${iso(new Date())}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } }, 'Download a backup'), h('label.button.plain', 'Restore a backup', h('input.hidden', { type: 'file', accept: '.json,application/json', onchange: restore })),
       h('button.danger', { type: 'button', onclick: async () => { if (await dialog('Remove everything from this device?', h('p', state.gh ? 'Your log stays in your GitHub repo.' : 'You aren’t syncing, so download a backup first if you want to keep your log.'), [['', 'Cancel', '.plain'], ['ok', 'Remove', '.danger']]) === 'ok') { await store.erase(); location.replace('./'); } } }, 'Remove from this device'))),

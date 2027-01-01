@@ -1,11 +1,13 @@
 import { state, settings, record, remove, newId } from '../store.js';
-import { LADDERS, STRETCHES, CHECKS, KINDS } from '../plan.js';
+import { LADDERS, STRETCHES, CHECKS, KINDS, MINIS } from '../plan.js';
 import { live, fromIso, iso, weekStreak } from '../coach.js';
 import { h, icon, toast, dialog, plural, dayText, bandText, ring } from '../ui.js';
 import { chart } from '../chart.js';
+import { bestsCard, effort } from './more.js';
 
 const nameOf = (key, e) => LADDERS[key].steps.find(s => s.id === e.s) ?? { n: e.s };
-const summary = s => s.k === 'strength' ? `${plural(Object.values(s.ex).reduce((n, e) => n + e.r.filter(r => r != null).length, 0), 'set')}, ${plural(Object.keys(s.ex).length, 'exercise')}` : plural(s.st.length, 'stretch', 'stretches');
+const kindOf = s => s.k === 'mini' ? 'mini session' : KINDS[s.k].toLowerCase(), miniName = s => MINIS.find(m => m.id === s.m)?.n ?? 'Mini session';
+const summary = s => s.k === 'mini' ? miniName(s) : s.k === 'strength' ? `${plural(Object.values(s.ex).reduce((n, e) => n + e.r.filter(r => r != null).length, 0), 'set')}, ${plural(Object.keys(s.ex).length, 'exercise')}` : plural(s.st.length, 'stretch', 'stretches');
 const minutes = s => plural(Math.max(1, Math.round((s.t1 - s.t0) / 60000)), 'minute');
 const readings = () => Object.entries(state.log.checks).filter(([, c]) => !c.x).map(([id, c]) => ({ id, ...c })).sort((a, b) => a.d.localeCompare(b.d) || a.u - b.u);
 
@@ -28,7 +30,8 @@ export function logView() {
   const months = new Map(); for (const s of all) { const m = s.d.slice(0, 7); months.set(m, [...(months.get(m) ?? []), s]); }
   return h('main.page', h('h1', { tabindex: '-1' }, 'Log'),
     all.length ? h('dl.stats', [[all.filter(s => s.k === 'strength').length, 'strength sessions'], [all.filter(s => s.k === 'stretch').length, 'stretch sessions'], [streak, streak === 1 ? 'full week in a row' : 'full weeks in a row']].map(([n, t]) => h('div', h('dt', t), h('dd', String(n))))) : h('p', 'Your finished sessions will appear here.'),
-    [...months].map(([m, list]) => h('section', h('h2', dayText(fromIso(`${m}-01`), { month: 'long', year: 'numeric' })), h('ul.entries', list.map(s => h('li', h('a', { href: `#/log/${s.id}` }, h('b', `${`${dayText(fromIso(s.d), { weekday: 'short' })} ${fromIso(s.d).getDate()}`}, ${KINDS[s.k].toLowerCase()}`), h('span.quiet', `${summary(s)}, ${minutes(s)}`), s.note && h('span.note', s.note))))))),
+    [...months].map(([m, list]) => h('section', h('div.row', h('h2', dayText(fromIso(`${m}-01`), { month: 'long', year: 'numeric' })), h('a', { href: `#/month/${m}`, 'aria-label': `Look back at ${dayText(fromIso(`${m}-01`), { month: 'long' })}` }, 'Look back')), h('ul.entries', list.map(s => h('li', h('a', { href: `#/log/${s.id}` }, h('b', `${`${dayText(fromIso(s.d), { weekday: 'short' })} ${fromIso(s.d).getDate()}`}, ${kindOf(s)}`), h('span.quiet', `${summary(s)}, ${minutes(s)}`), s.note && h('span.note', s.note))))))),
+    bestsCard(),
     h('section.card', h('h2', 'Flexibility check'), h('p', 'Three quick measurements, about once a month, to see your range change.', last && ` Last done ${dayText(fromIso(last.d), { day: 'numeric', month: 'long' })}.`), checks.length > 0 && h('div.checkgrid', CHECKS.map(checkCard)),
       h('div.actions', h('button.plain', { type: 'button', onclick: measure }, 'Add a check'), last && h('button.link', { type: 'button', onclick: async () => { const { id, u, ...old } = last; await remove('checks', id); toast('Last check removed.', { ms: 7000, action: ['Undo', () => record('checks', id, old)] }); } }, 'Remove the last one'))));
 }
@@ -39,8 +42,8 @@ export function sessionView(id) {
   const { u, ...keep } = structuredClone(s);
   const save = async () => { await record('sessions', id, structuredClone(keep)); toast('Saved.'); };
   const note = h('textarea', { rows: 3, name: 'note', onchange: async e => { const t = e.target.value.trim(); if (t) keep.note = t; else delete keep.note; await save(); } }); note.value = s.note ?? '';
-  return h('main.page', h('a.back', { href: '#/log' }, icon('back'), 'Log'), h('header', h('h1', { tabindex: '-1' }, dayText(fromIso(s.d), { weekday: 'long', day: 'numeric', month: 'long' })), h('p.quiet', `${KINDS[s.k]}, ${minutes(s)}`)),
-    s.ex && h('section', h('p.quiet', 'Change a number to correct it.'), h('ul.edit', Object.entries(keep.ex).map(([key, e]) => { const step = nameOf(key, e); return h('li', h('div', h('b', step.n), h('span.quiet', [step.hold ? 'seconds' : 'reps', e.b && bandText(e.b)].filter(Boolean).join(', '))), h('div.nums', e.r.map((r, i) => { const box = h('input', { type: 'number', min: '0', max: '600', inputmode: 'numeric', 'aria-label': `${step.n}, set ${i + 1}`, onchange: async x => { e.r[i] = x.target.value === '' ? null : Math.max(0, Math.round(Number(x.target.value))); await save(); } }); box.value = r ?? ''; return box; }))); }))),
+  return h('main.page', h('a.back', { href: '#/log' }, icon('back'), 'Log'), h('header', h('h1', { tabindex: '-1' }, dayText(fromIso(s.d), { weekday: 'long', day: 'numeric', month: 'long' })), h('p.quiet', `${s.k === 'mini' ? miniName(s) : KINDS[s.k]}, ${minutes(s)}`)),
+    s.ex && h('section', h('p.quiet', 'Change a number to correct it.'), h('ul.edit', Object.entries(keep.ex).map(([key, e]) => { const step = nameOf(key, e); return h('li', h('div', h('b', step.n), h('span.quiet', [step.hold ? 'seconds' : 'reps', e.b && bandText(e.b)].filter(Boolean).join(', '))), h('div.nums', e.r.map((r, i) => { const box = h('input', { type: 'number', min: '0', max: '600', inputmode: 'numeric', 'aria-label': `${step.n}, set ${i + 1}`, onchange: async x => { e.r[i] = x.target.value === '' ? null : Math.max(0, Math.round(Number(x.target.value))); await save(); } }); box.value = r ?? ''; return box; })), effort(e, step.n.toLowerCase(), save)); }))),
     s.st?.length > 0 && h('section', h('h2', 'Stretches'), h('ul.cues', s.st.map(x => h('li', STRETCHES.find(t => t.id === x)?.n ?? x)))),
     h('div.fields', h('label.field', 'Date', h('input', { type: 'date', value: s.d, max: iso(new Date()), onchange: async e => { if (e.target.value) { keep.d = e.target.value; await save(); } } })), h('label.field', 'Note', note)),
     h('div.actions', h('button.danger', { type: 'button', onclick: async () => { const old = structuredClone(keep); await remove('sessions', id); location.hash = '#/log'; toast('Session deleted.', { ms: 7000, action: ['Undo', () => record('sessions', id, old)] }); } }, 'Delete session')));

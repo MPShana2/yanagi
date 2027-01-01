@@ -3,12 +3,17 @@ import { STRETCHES, ROUNDS, PULSE } from '../plan.js';
 import { h, icon, svg, cues, video, toast, plural, clock } from '../ui.js';
 import { figure } from '../figure.js';
 import { beep, wake } from '../timer.js';
+import { say, hush, canSpeak } from '../voice.js';
+import { talk } from '../script.js';
 
+const loud = () => state.local.voice && canSpeak(), intro = s => `${s.n}. ${s.c.join(' ')}`;
+/** What the instructor says as each part starts. */
+const spoken = p => p.head ? intro(p.s) + (p.side ? ' First side.' : '') : p.r == null ? 'Switch sides.' : p.hold ? `Hold for ${p.secs} seconds.${p.r ? '' : ' Breathe slowly.'}` : p.r ? 'Ten more pulses.' : 'Ten small pulses.';
 /** The whole session as a flat list of timed parts. */
 function timeline(list) {
   const out = [];
   list.forEach((s, n) => (s.side ? ['First side', 'Second side'] : ['']).forEach((side, k) => {
-    out.push({ s, n, side, name: 'Get into position', secs: k ? 6 : 12, head: !k });
+    out.push({ s, n, side, name: 'Get into position', secs: k ? 6 : loud() ? Math.max(12, Math.ceil(talk(intro(s)) + 1)) : 12, head: !k });
     ROUNDS.forEach((secs, r) => { out.push({ s, n, side, name: 'Ten small pulses', secs: PULSE, r }, { s, n, side, name: 'Hold and breathe', secs, r, hold: true }); });
   }));
   return out;
@@ -21,10 +26,10 @@ export function stretchView() {
   const show = p => { const flip = p.side === 'Second side', key = p.s.id + flip; if (!moving.has(key)) moving.set(key, figure(p.s.id, p.s.n, { flip })); return moving.get(key); };
   const seconds = () => Math.max(0, Math.ceil((end ? end - Date.now() : left) / 1000));
   const big = h('output.big'), R = 104, C = 2 * Math.PI * R, arc = svg('circle', { cx: 120, cy: 120, r: R, class: 'arc', 'stroke-dasharray': C });
-  function play() { wake(); end = Date.now() + left; draw(); }
-  function pause() { left = Math.max(0, end - Date.now()); end = 0; draw(); }
+  function play() { wake(); const p = line[i]; end = Date.now() + left; if (p && left >= p.secs * 1000 - 500) say(spoken(p)); draw(); }
+  function pause() { hush(); left = Math.max(0, end - Date.now()); end = 0; draw(); }
   function move(n) { // a stretch counts once its last hold has run
-    i = Math.max(0, Math.min(line.length, n)); d.at = i; left = (line[i]?.secs ?? 0) * 1000; if (end) end = i < line.length ? Date.now() + left : 0; save(); draw();
+    i = Math.max(0, Math.min(line.length, n)); d.at = i; left = (line[i]?.secs ?? 0) * 1000; if (end) { end = i < line.length ? Date.now() + left : 0; say(end ? spoken(line[i]) : 'That’s all of them. Well done.', { now: true }); } save(); draw();
   }
   function skip(by) { const n = line[i]?.n ?? list.length, to = by > 0 ? line.findIndex(p => p.n === n + 1) : line.findIndex(p => p.n === (i > line.findIndex(q => q.n === n) ? n : Math.max(0, n - 1))); move(to < 0 ? line.length : to); }
   function face() {
@@ -50,8 +55,8 @@ export function stretchView() {
     if (Date.now() < end) return face();
     const p = line[i], last = line[i + 1]?.n !== p.n;
     if (last && !d.st.includes(p.s.id)) d.st.push(p.s.id);
-    beep(last ? 3 : 1, line[i + 1]?.hold ? 880 : 660); move(i + 1);
+    if (!loud()) beep(last ? 3 : 1, line[i + 1]?.hold ? 880 : 660); move(i + 1);
   }, 200);
-  root.cleanup = () => { clearInterval(tick); if (state.draft === d) save(); };
+  root.cleanup = () => { clearInterval(tick); hush(); if (state.draft === d) save(); };
   return root;
 }

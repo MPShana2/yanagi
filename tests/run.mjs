@@ -8,6 +8,8 @@ import { jointsAt } from '../js/body.js';
 import * as p from '../js/plan.js';
 import { scene, clockwork } from '../js/figure.js';
 import { shapeOf } from '../js/trainer.js';
+import { workoutScript, miniScript, length, talk } from '../js/script.js';
+import { runner } from '../js/runner.js';
 
 const log = (sessions = [], steps = {}) => ({ ...emptyLog(), steps, sessions: Object.fromEntries(sessions.map((s, i) => [`a${i}`, { k: 'strength', t0: i, u: i + 1, ...s }])) });
 
@@ -92,4 +94,41 @@ test('the trainer has a sound body in every exercise, on both sides and at both 
     assert.ok(points.length > 50000 && points.length < 400000, `${id} has ${points.length / 10} points`); assert.ok(points.every(Number.isFinite), `${id} has a broken point`);
     let top = 0; for (const c of corners) top = Math.max(top, c); assert.ok(top < points.length / 10, `${id} uses a missing point`);
   }
+});
+const fresh = (l, n) => Object.fromEntries(p.LADDER_KEYS.map(k => { const { step, band } = c.current(l, k); return [k, { s: step.id, ...(band && { b: band }), r: Array(n).fill(null), t: c.targets(l, k, n) }]; }));
+test('the instructor covers every set once, and finishes talking before the count', () => {
+  const top = Object.fromEntries(p.LADDER_KEYS.map(k => [k, { s: p.LADDERS[k].steps.at(-1).id, u: 1 }]));
+  for (const steps of [{}, top]) for (const n of [1, 2, 3]) for (const rest of [45, 90]) {
+    const l = log([], steps), parts = workoutScript(fresh(l, n), { rest, restCore: 45 }), sets = parts.filter(q => q.set).map(q => `${q.set.key}/${q.set.i}`);
+    assert.equal(sets.length, n * 9); assert.equal(new Set(sets).size, n * 9); assert.equal(new Set(parts.map(q => q.id)).size, parts.length, 'ids are unique');
+    for (const q of parts) { assert.ok(MOVES[q.fig], q.fig); for (let i = 1; i < q.cues.length; i++) assert.ok(q.cues[i].t >= q.cues[i - 1].t, `${q.id} cues in order`); assert.ok(q.cues.every(x => x.t < q.secs && !/undefined|NaN/.test(x.say)), q.id);
+      if (q.kind !== 'work') { const count = q.cues.find(x => x.say === '3'); assert.ok(q.cues[0].t + talk(q.cues[0].say) <= count.t, `${q.id} talks over the count`); } else if (q.pace) assert.equal(q.cues.length, q.reps + 1); }
+  }
+});
+test('minis are short and never use a harder step than yours', () => {
+  const l = log([], { pull: { s: 'pullup', u: 1 }, push: { s: 'pushup', u: 1 } });
+  for (const m of p.MINIS) { const parts = miniScript(m, l), mins = length(parts) / 60; assert.ok(mins > 0.8 && mins < 6, `${m.id} takes ${mins}`); assert.ok(!parts.some(q => ['pullup', 'pushup'].includes(q.fig)), m.id); }
+});
+test('the runner speaks on time, pauses, adds time, and waits if the phone slept', () => {
+  let t = 0; const said = [], done = [], part = (id, secs, cues) => ({ id, secs, cues: cues.map(([x, say]) => ({ t: x, say })) });
+  const r = runner([part('a', 20, [[0, 'hi'], [10, 'ten'], [17, '3']]), part('b', 5, [[0, 'go']])], { say: q => said.push(`${t / 1000}:${q.say}`), part: () => {}, done: q => done.push(q.id), over: () => done.push('over') }, { now: () => t });
+  const pass = s => { for (let i = 0; i < s * 10; i++) { t += 100; r.tick(); } };
+  pass(5); assert.deepEqual(said, []); r.play(); pass(11); assert.equal(said.length, 2); r.add(30); pass(3); assert.equal(said.length, 2, 'late cues move with the end');
+  r.pause(); pass(60); r.play(); t += 600000; r.tick(); assert.deepEqual(done, [], 'sleeping logs nothing'); pass(40); assert.deepEqual(done, ['a', 'over'].slice(0, 1)); assert.ok(said.some(x => /:3$/.test(x)) && said.some(x => /:go$/.test(x))); pass(6); assert.deepEqual(done, ['a', 'b', 'over']);
+});
+test('effort steers the next targets', () => {
+  const s = f => log([{ d: '2027-01-04', ex: { pull: { s: 'scap', r: [6, 6, 5], ...(f && { f }) } } }]);
+  assert.deepEqual(c.targets(s(), 'pull'), [6, 6, 6]); assert.deepEqual(c.targets(s(1), 'pull'), [7, 7, 6]); assert.deepEqual(c.targets(s(3), 'pull'), [6, 6, 5]);
+  assert.equal(c.advice(emptyLog(), { pull: { s: 'scap', r: [8, 8, 8], f: 3 } }).up[0].wait, true); assert.equal(c.advice(emptyLog(), { pull: { s: 'scap', r: [8, 8, 8] } }).up[0].wait, undefined);
+});
+test('bests, the monthly look back and challenges', () => {
+  const ses = (d, s, r) => ({ d, t1: 600000, ex: { pull: { s, r } } }), l = log([ses('2026-12-28', 'scap', [5, 5, 5]), ses('2027-01-04', 'scap', [7, 8, 8]), ses('2027-01-06', 'arch', [12, 10, 10]), { k: 'mini', m: 'bar', d: '2027-01-07', t1: 60000 }]);
+  assert.deepEqual(c.newBests(l, { pull: { s: 'scap', r: [9, 8, 8] } }), [{ key: 'pull', s: 'scap', b: undefined, n: 9, was: 8 }]); assert.deepEqual(c.newBests(l, { push: { s: 'pushwall', r: [9] } }), []);
+  assert.deepEqual(c.allBests(l).map(b => [b.key, b.s, b.n]), [['pull', 'arch', 12]]);
+  l.checks.a = { d: '2026-12-01', v: { toe: -10, fly: 20 }, u: 1 }; l.checks.b = { d: '2027-01-20', v: { toe: -6.5, fly: 17 }, u: 2 };
+  const m = c.lookBack(l, '2027-01'); assert.deepEqual([m.strength, m.mini, m.days, m.sets], [2, 1, 3, 6]); assert.deepEqual(m.climbs, [{ key: 'pull', from: 0, to: 1 }]); assert.deepEqual(m.bests.map(b => [b.s, b.was, b.n]), [['scap', 5, 8]]); assert.deepEqual(m.flex.map(f => [f.id, f.gain]), [['toe', 3.5], ['fly', 3]]);
+  const ch = id => p.CHALLENGES.find(x => x.id === id), now = new Date(2027, 0, 10);
+  const minis = c.challenge(l, ch('minis'), { d: '2027-01-01' }, now); assert.deepEqual([minis.n, minis.of, minis.done, minis.over, minis.daysLeft], [1, 20, false, false, 21]);
+  assert.equal(c.challenge(l, ch('minis'), { d: '2027-01-01' }, new Date(2027, 1, 5)).over, true); assert.equal(c.challenge(l, ch('toes'), { d: '2027-01-01' }, now).done, false);
+  const up = c.challenge(l, ch('pullup'), { d: '2027-01-01' }, now); assert.equal(up.of, 4); assert.equal(up.done, false); l.sessions.z = { k: 'strength', d: '2027-01-09', t0: 9, t1: 10, u: 9, ex: { pull: { s: 'pullup', r: [1] } } }; assert.equal(c.challenge(l, ch('pullup'), { d: '2027-01-01' }, now).done, true);
 });

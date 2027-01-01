@@ -131,11 +131,33 @@ export const CHECKS = [
 ];
 
 export const KINDS = { strength: 'Strength', stretch: 'Stretch', rest: 'Rest' };
+
+/** Mini sessions, for a few spare minutes. Parts are [kind, id, seconds]: a warm-up move, a stretch, or one set on a ladder. */
+export const MINIS = [
+  { id: 'desk', n: 'Desk reset', why: 'Undo a morning of sitting. Needs the yellow tube.', when: [0, 14], parts: [['warm', 'w-band'], ['stretch', 's-spine', 20], ['stretch', 's-clasp', 20], ['stretch', 's-calf', 20]] },
+  { id: 'bar', n: 'Bar break', why: 'One easy set on the bar, then the legs.', when: [9, 20], parts: [['ladder', 'pull'], ['ladder', 'squat']] },
+  { id: 'push', n: 'Strength snack', why: 'One set each of push, squat and core.', when: [6, 19], parts: [['ladder', 'push'], ['ladder', 'squat'], ['ladder', 'core1']] },
+  { id: 'hips', n: 'Hips and hamstrings', why: 'For stiff legs after a day of sitting or standing.', when: [11, 21], parts: [['stretch', 's-lunge', 30], ['stretch', 's-pike', 30]] },
+  { id: 'tired', n: 'Worn-out evening', why: 'One strength move and two stretches, then you’re done.', when: [16, 22], parts: [['ladder', 'push'], ['stretch', 's-lunge', 30], ['stretch', 's-cross', 30]] },
+  { id: 'bed', n: 'Before bed', why: 'Slow floor stretches to wind down.', when: [20, 24], parts: [['stretch', 's-cross', 30], ['stretch', 's-butterfly', 45], ['stretch', 's-pancake', 45]] },
+];
+
 /** Monday first. */
 export const DEFAULT_WEEK = ['strength', 'stretch', 'strength', 'rest', 'strength', 'stretch', 'rest'];
 
+/** Optional challenges. Either a number of sessions in 30 days, a step to reach on a ladder, or a flexibility mark. */
+export const CHALLENGES = [
+  { id: 'pullup', n: 'My first pull-up', why: 'Climb the pull-up ladder until you log one full pull-up. There’s no deadline, because it takes as long as it takes.', ladder: 'pull', step: 'pullup', reps: 1, unit: 'steps' },
+  { id: 'minis', n: '20 minis in 30 days', why: 'Small sessions, often. A good one for busy weeks.', count: 'mini', of: 20, days: 30, unit: 'minis' },
+  { id: 'pushup', n: 'Eight full push-ups', why: 'Work up from the wall to eight clean push-ups in one set.', ladder: 'push', step: 'pushup', reps: 8, unit: 'steps' },
+  { id: 'toes', n: 'Touch the floor', why: 'Reach the floor with straight knees. Add a flexibility check in Log to see how close you are.', check: 'toe', reach: 0, unit: 'check' },
+  { id: 'bend', n: '8 stretch sessions in 30 days', why: 'About two a week. Upper or lower body only counts too.', count: 'stretch', of: 8, days: 30, unit: 'sessions' },
+  { id: 'strong', n: '8 strength sessions in 30 days', why: 'About two a week. Shorter and minimum workouts count too.', count: 'strength', of: 8, days: 30, unit: 'sessions' },
+];
+
 /** Small daily habits that support the training. Each comes with something everyday to tie it to. */
 export const HABIT_IDEAS = [
+  { n: 'Do one mini session', cue: 'While the kettle boils' },
   { n: 'Walk for 10 minutes', cue: 'After lunch' },
   { n: 'Stretch for 5 minutes', cue: 'After I brush my teeth at night' },
   { n: 'Drink a glass of water', cue: 'When I sit down to each meal' },

@@ -1,8 +1,10 @@
-import { state, settings, saveDraft, newId } from '../store.js';
+import { state, settings, saveDraft, setLocal, newId } from '../store.js';
 import { LADDER_KEYS, BLOCKS, KINDS, SETS, SHORT_SETS, MIN_SETS } from '../plan.js';
 import { current, targets, live, iso, monday, addDays, weekday, weekStreak, habits } from '../coach.js';
 import { h, icon, dialog, plural, dayText, bandText, ring } from '../ui.js';
 import { habitCard } from './habits.js';
+import { miniCard } from './guided.js';
+import { challengeCard, lookBackCard } from './more.js';
 import { wake } from '../timer.js';
 
 /** What to log for one exercise today: the step, the band, and a target for each set. */
@@ -15,13 +17,13 @@ export async function start(kind, { sets = SETS, area = 'all' } = {}) {
   if (state.draft && await dialog('Replace the unfinished session?', h('p', 'You have a session in progress. Starting a new one throws away what you logged in it.'), [['', 'Keep it', '.plain'], ['ok', 'Start new', '.danger']]) !== 'ok') return;
   const base = { id: newId(), k: kind, d: iso(new Date()), t0: Date.now() };
   await saveDraft(kind === 'strength'
-    ? { ...base, sec: 0, warm: [], cool: [], note: '', ex: Object.fromEntries(LADDER_KEYS.map(k => [k, freshExercise(k, sets)])) }
+    ? { ...base, sec: 0, guided: state.local.guide, warm: [], cool: [], note: '', ex: Object.fromEntries(LADDER_KEYS.map(k => [k, freshExercise(k, sets)])) }
     : { ...base, area, st: [], at: 0 });
   location.hash = kind === 'strength' ? '#/workout' : '#/stretch';
 }
 
 export function todayView() {
-  const now = new Date(), log = live(state.log), week = settings().week, first = monday(now), today = iso(now);
+  const now = new Date(), log = live(state.log).filter(s => s.k !== 'mini'), week = settings().week, first = monday(now), today = iso(now);
   const on = d => log.filter(s => s.d === iso(d)), planned = week[weekday(now)], done = on(now);
   const strip = h('ol.week', week.map((kind, i) => {
     const d = addDays(first, i), did = on(d), isToday = iso(d) === today;
@@ -36,6 +38,7 @@ export function todayView() {
   const time = settings().time, at = text => (time ? `${text}, planned for ${new Date(2000, 0, 1, ...time.split(':').map(Number)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : text);
   const strengthCard = () => h('section.card', h('div.row', h('h2', 'Full-body strength'), h('span.quiet', at('About 60 minutes'))),
     yesterday && h('p.notice', 'You did strength yesterday. A day between sessions helps you recover, so today is better for stretching.'),
+    h('label.tick', h('input', { type: 'checkbox', checked: state.local.guide, onchange: e => setLocal('guide', e.target.checked) }), h('span', 'Spoken instructor', h('span.quiet', 'Talks you through it and logs each set, so the phone can stay down.'))),
     h('div.actions', h('button', { onclick: () => start('strength') }, 'Start workout'), h('button.plain', { onclick: () => start('strength', { sets: SHORT_SETS }) }, 'Shorter, 2 sets'), h('button.plain', { onclick: () => start('strength', { sets: MIN_SETS }) }, 'Minimum, 1 set')),
     h('p.quiet', 'Low on energy? Do the minimum, about 20 minutes. It still counts, and it keeps the routine going.'),
     h('ul.moves', BLOCKS.map(b => b.keys.map((k, i) => {
@@ -55,6 +58,7 @@ export function todayView() {
   habits(state.log).length > 0 && habitCard(),
   !log.length && !state.draft && h('section.card', h('h2', 'Before your first workout'), h('p', 'Every exercise starts on its easiest step. If one is clearly too easy, open it and choose “Train this step” on the hardest version you can do for 5 clean reps.'), h('a.button.plain', { href: '#/plan' }, 'Set my starting steps')),
   isDone ? h('section.card', h('h2', 'Today’s session is done'), h('p', 'Recovery is when you get stronger. See you next time.')) : planned === 'rest' ? h('section.card', h('h2', 'Rest day'), h('p', 'Nothing planned. A walk or some easy stretching is fine if you feel like moving.')) : cards[planned](),
+  miniCard(), challengeCard(), lookBackCard(now),
   !habits(state.log).length && habitCard(),
-  h('details.more', h('summary', 'Do something else'), other.map(k => cards[k]())));
+  h('details.more', h('summary', 'Do something else'), other.map(k => cards[k]()), !challengeCard() && h('section.card', h('h2', 'Challenges'), h('p', 'Something extra to aim for, if you want it.'), h('div.actions', h('a.button.plain', { href: '#/challenges' }, 'See challenges')))));
 }

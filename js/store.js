@@ -6,7 +6,7 @@ const DB = 'yanagi';
 /** Settings that follow you to every device. */
 export const DEFAULTS = { week: DEFAULT_WEEK, rest: 90, restCore: 60, time: '' };
 /** Settings that belong to this device only. */
-export const LOCAL_DEFAULTS = { theme: 'auto', sound: true, buzz: true };
+export const LOCAL_DEFAULTS = { theme: 'auto', sound: true, buzz: true, guide: true, voice: true, voiceId: '', voiceRate: 1, pace: 1 };
 export const state = { log: emptyLog(), gh: null, local: { ...LOCAL_DEFAULTS }, draft: null, update: null };
 export const settings = () => ({ ...DEFAULTS, ...state.log.settings.values });
 
@@ -43,7 +43,7 @@ async function saveLog(from) {
 const put = async (key, value) => { state[key] = value; await tx('readwrite', s => { value == null ? s.delete(key) : s.put(value, key); }); };
 
 const stamp = old => Math.max(Date.now(), (old?.u ?? 0) + 1);
-/** Save one record. `part` is sessions, steps, checks, habits or ticks. */
+/** Save one record. `part` is sessions, steps, checks, habits, ticks or goals. */
 export async function record(part, id, value) { state.log[part][id] = { ...value, u: stamp(state.log[part][id]) }; await saveLog('log'); }
 export const remove = (part, id) => record(part, id, { x: 1 });
 export async function setSetting(key, value) { state.log.settings = { values: { ...state.log.settings.values, [key]: value }, u: stamp(state.log.settings) }; await saveLog('log'); }

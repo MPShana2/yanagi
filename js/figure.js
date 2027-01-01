@@ -106,7 +106,8 @@ export function figure(id, name, { flip = false, small = false } = {}) {
     if (!drawTrainer(canvas, move, shapes, j, secs, { yaw, colours: LOOKS[dark ? 'dark' : 'light'], fit, dark, small })) paint(canvas, move, secs, { yaw, flip, colours, fit });
     if (caption.textContent !== text) caption.textContent = text;
   }
-  function step(now) { frame = 0; if (!box.isConnected || !seen) { before = 0; return; } if (playing) { if (!drag && now - drawn < Math.max(small ? 48 : 30, cost * (small ? 6 : 2.5)) - 4) return wake(); if (before) secs += Math.min(.25, (now - before) / 1000); before = now; } drawn = now; const began = performance.now(); draw(); cost = cost * .8 + (performance.now() - began) * .2; // slower devices draw fewer frames
+  function step(now) { frame = 0; if (!box.isConnected || !seen) { before = 0; return; } if (playing && box.follow) { const f = box.follow(); if (f != null) { secs = f; before = 0; } }
+    if (playing) { if (!drag && now - drawn < Math.max(small ? 48 : 30, cost * (small ? 6 : 2.5)) - 4) return wake(); if (before) secs += Math.min(.25, (now - before) / 1000); before = now; } drawn = now; const began = performance.now(); draw(); cost = cost * .8 + (performance.now() - began) * .2; // slower devices draw fewer frames
     if (playing) wake(); }
   const wake = () => { frame ||= requestAnimationFrame(step); };
   if (!small) canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw }; canvas.setPointerCapture(e.pointerId); });
