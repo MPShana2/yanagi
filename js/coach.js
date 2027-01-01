@@ -71,3 +71,10 @@ export function weekStreak(log, goal, now = new Date()) {
   for (w = addDays(w, -7); (n[iso(w)] ?? 0) >= goal; w = addDays(w, -7)) count++;
   return count;
 }
+
+/* ---------- habits ---------- */
+export const habits = log => Object.entries(log.habits).filter(([, x]) => !x.x).map(([id, x]) => ({ id, ...x })).sort((a, b) => a.t - b.t);
+export const tickKey = (id, day) => `${day}/${id}`;
+export const ticked = (log, id, day) => !!log.ticks[tickKey(id, day)]?.v;
+/** Days done out of the last `days`, today included. */
+export const habitCount = (log, id, now, days) => Array.from({ length: days }, (_, i) => iso(addDays(now, -i))).filter(d => ticked(log, id, d)).length;

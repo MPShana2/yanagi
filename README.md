@@ -20,6 +20,12 @@ Three full-body strength days and two stretch days a week. You can move the days
 - **Stretching** follows r/flexibility's Starting to Stretch: ten stretches, each with three rounds of ten pulses and a 10, 20 then 30 second hold.
 - **Changed to fit the kit:** dips start with ring supports, the hinge ladder uses tubes and ring hamstring curls, and the pull-up ladder uses negatives because tubes with handles aren't made to hold body weight.
 
+## Routine
+
+- **Daily habits:** a few small things to tick off on Today, each tied to a cue. Days are counted out of the last 7 and 28, so one missed day doesn't reset anything.
+- **Minimum workout:** one set of everything, about 20 minutes, for days when a full session isn't happening.
+- **Calendar reminders:** set a usual time in **Plan** and download a calendar file with your training days.
+
 ## Good to know
 
 - Sync is one file, `log.json`, in the private repo. Every sync is a commit, so older versions stay in its history.
@@ -36,6 +42,7 @@ Plain HTML, CSS and JavaScript with no build step.
 | `js/plan.js` | Exercises, steps, cues, stretches and the default week. Edit this to change the plan |
 | `js/coach.js` | Targets, moving up, moving down, streaks |
 | `js/merge.js` | Combines logs from two devices |
+| `js/calendar.js` | The calendar file |
 | `js/store.js`, `js/sync.js` | Saving on the device, and syncing with GitHub |
 | `js/views/` | One file per screen |
 | `tests/run.mjs` | `npm test` |

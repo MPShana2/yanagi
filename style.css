@@ -35,7 +35,7 @@ input, select, textarea { font: inherit; color: var(--ink); background: var(--bg
 input::placeholder, textarea::placeholder { color: var(--quiet); opacity: 1; }
 input[type=checkbox] { accent-color: #b81d2c; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; }
 textarea { width: 100%; }
-.field { display: grid; gap: .35rem; font-weight: 600; } .field .quiet { font-weight: 400; font-size: .95rem; } .field > input:not([type=number], [type=date]) { width: 100%; }
+.field { display: grid; gap: .35rem; font-weight: 600; } .field .quiet { font-weight: 400; font-size: .95rem; } .field > input:not([type=number], [type=date], [type=time]) { width: 100%; }
 .fields { display: grid; gap: 1rem; } .tick { display: flex; gap: .8rem; align-items: center; min-height: 2.75rem; } .tick span span { display: block; }
 
 .page { max-width: 46rem; margin: 0 auto; padding: max(1.4rem, env(safe-area-inset-top)) 1rem calc(7rem + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; align-content: start; }
@@ -113,3 +113,8 @@ dialog { color: var(--ink); background: var(--paper); border: 0; border-radius: 
 @media (max-width: 380px) { .stepper button { width: 2.8rem; } .stepper output { width: 3.6rem; } }
 @media (prefers-reduced-motion: no-preference) { .ring.done { animation: land .22s ease-out; } @keyframes land { from { transform: scale(.88); } } }
 .skip { justify-self: start; }
+.field > input[type=time] { justify-self: start; }
+.habits { display: grid; gap: .8rem; } .habits li { display: flex; gap: .9rem; align-items: center; } .habits li > div > * { display: block; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; max-width: 26rem; } .month button { min-height: 2.75rem; padding: 0; background: none; color: var(--quiet); border: 1px solid var(--rule); font-weight: 500; } .month button:hover { border-color: var(--edge); } .month .on, .month .on:hover { background: var(--wood); border-color: var(--wood-deep); color: var(--on-wood); font-weight: 700; }
+button.idea { display: grid; justify-items: start; justify-content: start; text-align: left; gap: .15rem; width: 100%; background: var(--paper); color: var(--ink); border-color: transparent; font-weight: 400; } button.idea:hover { background: var(--paper); border-color: var(--edge); }
+@media (max-width: 480px) { .today .card .actions .plain { padding-inline: .75rem; flex: 1 1 auto; } }

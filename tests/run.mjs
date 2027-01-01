@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyLog, merge, encode, decode, canon } from '../js/merge.js';
 import * as c from '../js/coach.js';
+import { calendar } from '../js/calendar.js';
 import * as p from '../js/plan.js';
 
 const log = (sessions = [], steps = {}) => ({ ...emptyLog(), steps, sessions: Object.fromEntries(sessions.map((s, i) => [`a${i}`, { k: 'strength', t0: i, u: i + 1, ...s }])) });
@@ -63,4 +64,15 @@ test('the plan is well formed', () => {
   for (const k of p.BLOCKS.flatMap(b => b.keys)) assert.ok(p.LADDERS[k]);
   for (const w of p.WARMUP) if (w.from) assert.ok(p.LADDERS[w.from[0]].steps.some(s => s.id === w.from[1]));
   for (const id of p.COOLDOWN) assert.ok(p.STRETCHES.some(s => s.id === id));
+});
+test('reads a log from before habits', () => { const l = decode('{"app":"yanagi","v":1,"settings":{"values":{},"u":0},"steps":{},"checks":{},"sessions":{}}'); assert.deepEqual(l.habits, {}); assert.equal(c.habits(l).length, 0); });
+test('habit ticks from two devices are both kept, and an untick wins if later', () => {
+  const a = emptyLog(), b = emptyLog(); a.ticks['2027-01-04/x'] = { v: 1, u: 1 }; b.ticks['2027-01-03/x'] = { v: 1, u: 1 };
+  const m = merge(a, b), now = new Date(2027, 0, 4); assert.equal(c.habitCount(m, 'x', now, 7), 2); assert.equal(c.habitCount(m, 'x', now, 1), 1);
+  assert.equal(c.habitCount(merge(m, { ...emptyLog(), ticks: { '2027-01-04/x': { x: 1, u: 2 } } }), 'x', now, 7), 1);
+});
+test('calendar starts on the next training day and repeats weekly', () => {
+  const t = calendar(p.DEFAULT_WEEK, '07:30', new Date(2027, 0, 7));
+  assert.match(t, /DTSTART:20270108T073000\r\n/); assert.match(t, /BYDAY=MO,WE,FR/); assert.match(t, /DTSTART:20270109T073000/); assert.match(t, /BYDAY=TU,SA/);
+  assert.doesNotMatch(calendar(Array(7).fill('rest'), '07:30'), /VEVENT/);
 });

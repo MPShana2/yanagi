@@ -4,7 +4,7 @@ import { DEFAULT_WEEK } from './plan.js';
 
 const DB = 'yanagi';
 /** Settings that follow you to every device. */
-export const DEFAULTS = { week: DEFAULT_WEEK, rest: 90, restCore: 60 };
+export const DEFAULTS = { week: DEFAULT_WEEK, rest: 90, restCore: 60, time: '' };
 /** Settings that belong to this device only. */
 export const LOCAL_DEFAULTS = { theme: 'auto', sound: true, buzz: true };
 export const state = { log: emptyLog(), gh: null, local: { ...LOCAL_DEFAULTS }, draft: null, update: null };
@@ -31,19 +31,19 @@ if (bus) bus.onmessage = async e => { if (e.data === 'erased') return location.r
 
 export async function load() {
   const got = await tx('readonly', (s, o) => { for (const k of ['log', 'gh', 'local', 'draft']) s.get(k).onsuccess = e => { o[k] = e.target.result; }; });
-  state.log = got.log ? merge(state.log, got.log) : state.log;
+  state.log = got.log ? merge(state.log, { ...emptyLog(), ...got.log }) : state.log;
   state.gh = got.gh ?? null; state.draft = got.draft ?? null;
   state.local = { ...LOCAL_DEFAULTS, ...got.local };
 }
 /** Folds the saved log into this one before writing, so a second open copy of the app never loses anything. */
 async function saveLog(from) {
-  await tx('readwrite', s => { s.get('log').onsuccess = e => { if (e.target.result) state.log = merge(state.log, e.target.result); s.put(state.log, 'log'); }; });
+  await tx('readwrite', s => { s.get('log').onsuccess = e => { if (e.target.result) state.log = merge(state.log, { ...emptyLog(), ...e.target.result }); s.put(state.log, 'log'); }; });
   bus?.postMessage('log'); emit(from);
 }
 const put = async (key, value) => { state[key] = value; await tx('readwrite', s => { value == null ? s.delete(key) : s.put(value, key); }); };
 
 const stamp = old => Math.max(Date.now(), (old?.u ?? 0) + 1);
-/** Save one record. `part` is sessions, steps or checks. */
+/** Save one record. `part` is sessions, steps, checks, habits or ticks. */
 export async function record(part, id, value) { state.log[part][id] = { ...value, u: stamp(state.log[part][id]) }; await saveLog('log'); }
 export const remove = (part, id) => record(part, id, { x: 1 });
 export async function setSetting(key, value) { state.log.settings = { values: { ...state.log.settings.values, [key]: value }, u: stamp(state.log.settings) }; await saveLog('log'); }

@@ -7,6 +7,7 @@ import { todayView } from './views/today.js';
 import { workoutView } from './views/workout.js';
 import { stretchView } from './views/stretch.js';
 import { planView, ladderView } from './views/plan.js';
+import { habitsView } from './views/habits.js';
 import { logView, sessionView } from './views/log.js';
 import { settingsView } from './views/settings.js';
 
@@ -40,10 +41,10 @@ async function render() {
   if (name === 'join') await join(arg ?? '');
   const busy = (name === 'workout' && state.draft?.k === 'strength') || (name === 'stretch' && state.draft?.k === 'stretch');
   const view = busy ? (name === 'workout' ? workoutView() : stretchView())
-    : name === 'plan' ? (arg ? ladderView(arg) : planView()) : name === 'log' ? (arg ? sessionView(arg) : logView())
+    : name === 'habits' ? habitsView() : name === 'plan' ? (arg ? ladderView(arg) : planView()) : name === 'log' ? (arg ? sessionView(arg) : logView())
     : name === 'settings' || name === 'join' ? settingsView(installEvent && install) : todayView();
   cleanup?.(); cleanup = view.cleanup ?? null;
-  const tab = TABS.some(t => t[0] === name) ? name : name === 'join' ? 'settings' : 'today', key = busy ? name : `${tab}/${arg ?? ''}`.replace(/\/$/, '');
+  const tab = TABS.some(t => t[0] === name) ? name : name === 'join' ? 'settings' : 'today', key = busy || name === 'habits' ? name : `${tab}/${arg ?? ''}`.replace(/\/$/, '');
   document.body.classList.toggle('training', busy); keepAwake(busy);
   for (const a of nav.children) a.toggleAttribute('aria-current', a.dataset.tab === tab);
   const same = key === route; route = key;

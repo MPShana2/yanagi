@@ -2,6 +2,7 @@ import { state, settings, setSetting, record } from '../store.js';
 import { LADDERS, LADDER_KEYS, BLOCKS, STRETCHES, KINDS, rangeOf } from '../plan.js';
 import { current, live, climb, fromIso } from '../coach.js';
 import { h, icon, cues, video, doseText, bandText, toast, dayText } from '../ui.js';
+import { calendar } from '../calendar.js';
 import { chart } from '../chart.js';
 import { chooseStep } from './workout.js';
 
@@ -13,7 +14,12 @@ export function planView() {
     h('section', h('h2', 'Progressions'), h('p.quiet', 'Nine ladders, trained in pairs every strength day. Open one to see every step or change yours.'),
       h('div.ladders', BLOCKS.map(b => h('div', h('h3', b.name), h('ul', b.keys.map(k => { const { step, i, band } = current(state.log, k), n = LADDERS[k].steps.length;
         return h('li', h('a.ladder', { href: `#/plan/${k}` }, h('span.quiet', LADDERS[k].name), h('b', step.n), h('span.rungs', { role: 'img', 'aria-label': `Step ${i + 1} of ${n}` }, Array.from({ length: n }, (_, j) => h(`i${j <= i ? '.on' : ''}`))), band && h('span.quiet', bandText(band)))); })))))),
-    h('section.card', h('h2', 'Your week'), h('div.schedule', DAYS.map((day, i) => h('label', h('span', day), h('select', { name: day, onchange: async e => { const w = [...settings().week]; w[i] = e.target.value; await setSetting('week', w); warn.hidden = !clash(); toast('Week saved.'); } }, Object.entries(KINDS).map(([k, n]) => h('option', { value: k, selected: week[i] === k }, n)))))), warn),
+    h('section.card', h('h2', 'Your week'), h('div.schedule', DAYS.map((day, i) => h('label', h('span', day), h('select', { name: day, onchange: async e => { const w = [...settings().week]; w[i] = e.target.value; await setSetting('week', w); warn.hidden = !clash(); toast('Week saved.'); } }, Object.entries(KINDS).map(([k, n]) => h('option', { value: k, selected: week[i] === k }, n)))))), warn,
+      h('label.field', 'Usual training time', h('span.quiet', 'The same time each day makes it easier to turn into a habit.'), h('input', { type: 'time', name: 'time', value: settings().time, onchange: async e => { await setSetting('time', e.target.value); toast('Training time saved.'); } })),
+      h('div.actions', h('button.plain', { type: 'button', onclick: () => {
+        const { week: w, time } = settings(); if (!time) { toast('Set your usual training time first.'); return; }
+        const a = h('a', { href: URL.createObjectURL(new Blob([calendar(w, time)], { type: 'text/calendar' })), download: 'yanagi.ics' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } }, 'Download calendar reminders')), h('p.quiet', 'Open the file to add your training days to Outlook, Google or Apple Calendar, with an alert 15 minutes before. If you change your week, remove the old events and download it again.')),
     h('section.card.prose', h('h2', 'How it works'),
       h('ul.cues', h('li', 'Train strength three days a week with a day between, and stretch on two of the others.'), h('li', 'Do 3 sets of 5 to 8 reps. Lower for one second, then push or pull up fast. Core work is 8 to 12 reps, and holds are 10 to 30 seconds.'), h('li', 'Add a rep wherever you can. When all three sets reach the top of the range, the app offers the next step.'), h('li', 'Stop each set about one rep before your form breaks.'), h('li', 'If a step is out of reach for two sessions, go back one. Life happens, and so do bad weeks.')),
       h('h2', 'Setting up your kit'),

@@ -85,7 +85,7 @@ export const LADDER_KEYS = Object.keys(LADDERS);
 export const stepIndex = (key, id) => Math.max(0, LADDERS[key].steps.findIndex(s => s.id === id));
 export const rangeOf = (key, step) => (step.hold ? HOLD : LADDERS[key].range);
 
-export const SETS = 3, SHORT_SETS = 2;
+export const SETS = 3, SHORT_SETS = 2, MIN_SETS = 1;
 /** Exercises done in turn, with a rest after every set. */
 export const BLOCKS = [
   { id: 'p1', name: 'First pair', keys: ['pull', 'squat'], rest: 90 },
@@ -133,3 +133,13 @@ export const CHECKS = [
 export const KINDS = { strength: 'Strength', stretch: 'Stretch', rest: 'Rest' };
 /** Monday first. */
 export const DEFAULT_WEEK = ['strength', 'stretch', 'strength', 'rest', 'strength', 'stretch', 'rest'];
+
+/** Small daily habits that support the training. Each comes with something everyday to tie it to. */
+export const HABIT_IDEAS = [
+  { n: 'Walk for 10 minutes', cue: 'After lunch' },
+  { n: 'Stretch for 5 minutes', cue: 'After I brush my teeth at night' },
+  { n: 'Drink a glass of water', cue: 'When I sit down to each meal' },
+  { n: 'Eat protein and a vegetable', cue: 'At dinner' },
+  { n: 'Screens away 30 minutes before bed', cue: 'When I plug my phone in to charge' },
+  { n: 'Hang from the bar for 30 seconds', cue: 'When I walk past the rack' },
+];
