@@ -3,6 +3,7 @@ import { LADDERS, LADDER_KEYS, BLOCKS, STRETCHES, KINDS, rangeOf } from '../plan
 import { current, live, climb, fromIso } from '../coach.js';
 import { h, icon, cues, video, doseText, bandText, toast, dayText } from '../ui.js';
 import { calendar } from '../calendar.js';
+import { figure } from '../figure.js';
 import { chart } from '../chart.js';
 import { chooseStep } from './workout.js';
 
@@ -33,7 +34,7 @@ export function ladderView(key) {
   const use = async step => { const to = { s: step.id, ...(step.band && { b: step.band }) }; await record('steps', key, to); toast(`${ladder.name} is now ${step.n.toLowerCase()}.`); };
   return h('main.page', h('a.back', { href: '#/plan' }, icon('back'), 'Plan'), h('header', h('h1', { tabindex: '-1' }, ladder.name), h('p.quiet', ladder.why)),
     h('ol.steps', ladder.steps.map((s, i) => h(`li${i === at.i ? '.here' : i < at.i ? '.past' : ''}`, h('div', h('h2', s.n), h('p.quiet', doseText(s, ...rangeOf(key, s)), i === at.i && at.band ? `, ${bandText(at.band)}` : ''),
-      h('details', { open: i === at.i }, h('summary', 'How to do it'), cues(s), video(s)),
+      h('details', { open: i === at.i }, h('summary', 'How to do it'), figure(s.id, s.n), cues(s), video(s)),
       i === at.i ? h('div.actions', h('span.tag', 'You’re here'), s.band && h('button.plain', { type: 'button', onclick: async () => { const to = await chooseStep(key, { s: s.id, b: at.band }); if (to) await record('steps', key, to); } }, 'Change band')) : h('button.link', { type: 'button', onclick: () => use(s) }, 'Train this step'))))),
     past.length > 0 && h('section', h('h2', 'Your climb'), points.length > 1 && chart(points, { min: 0, max: ladder.steps.length, lines: ladder.steps.map((_, i) => [i, `${i + 1}`]), title: `${ladder.name} step over time` }), points.length > 1 && h('p.quiet', 'The numbers on the left are steps. The line rises with your reps and jumps when you move up.'),
       h('table', h('thead', h('tr', h('th', 'Date'), h('th', 'Exercise'), h('th', 'Sets'))), h('tbody', past.slice(0, 20).map(s => { const e = s.ex[key]; return h('tr', h('td', h('a', { href: `#/log/${s.id}` }, dayText(fromIso(s.d), { day: 'numeric', month: 'short' }))), h('td', ladder.steps.find(x => x.id === e.s)?.n ?? e.s, e.b && h('span.quiet', ` ${bandText(e.b)}`)), h('td.num', e.r.map(n => n ?? '–').join(' · '))); })))));

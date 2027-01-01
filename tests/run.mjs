@@ -3,6 +3,8 @@ import test from 'node:test';
 import { emptyLog, merge, encode, decode, canon } from '../js/merge.js';
 import * as c from '../js/coach.js';
 import { calendar } from '../js/calendar.js';
+import { MOVES } from '../js/moves.js';
+import { jointsAt } from '../js/body.js';
 import * as p from '../js/plan.js';
 
 const log = (sessions = [], steps = {}) => ({ ...emptyLog(), steps, sessions: Object.fromEntries(sessions.map((s, i) => [`a${i}`, { k: 'strength', t0: i, u: i + 1, ...s }])) });
@@ -75,4 +77,10 @@ test('calendar starts on the next training day and repeats weekly', () => {
   const t = calendar(p.DEFAULT_WEEK, '07:30', new Date(2027, 0, 7));
   assert.match(t, /DTSTART:20270108T073000\r\n/); assert.match(t, /BYDAY=MO,WE,FR/); assert.match(t, /DTSTART:20270109T073000/); assert.match(t, /BYDAY=TU,SA/);
   assert.doesNotMatch(calendar(Array(7).fill('rest'), '07:30'), /VEVENT/);
+});
+test('every exercise, warm-up and stretch has a figure that reaches what it holds and stays above the floor', () => {
+  for (const { id } of [...Object.values(p.LADDERS).flatMap(l => l.steps), ...p.WARMUP, ...p.STRETCHES]) {
+    const m = MOVES[id]; assert.ok(m, id); const list = Array.isArray(m.pose), n = list ? m.pose.length : 1, loop = list ? { pose: [...m.pose, m.pose[0]] } : m;
+    for (let u = 0; u <= n; u += 0.05) { const j = jointsAt(loop, Math.min(u, n)); assert.ok(j.miss < 1.5, `${id} misses by ${j.miss} at ${u}`); for (const k of ['elbow', 'hand', 'knee', 'foot', 'toe']) for (const s of ['r', 'l']) assert.ok(j[k][s][1] > -1, `${id} ${k} under the floor at ${u}`); }
+  }
 });

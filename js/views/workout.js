@@ -2,6 +2,7 @@ import { state, settings, saveDraft, record } from '../store.js';
 import { LADDERS, BLOCKS, WARMUP, STRETCHES, COOLDOWN, BANDS, stepIndex, rangeOf } from '../plan.js';
 import { advice, history, targets } from '../coach.js';
 import { h, icon, dialog, toast, clock, cues, video, doseText, bandText, ring, plural } from '../ui.js';
+import { figure } from '../figure.js';
 import { beep, wake } from '../timer.js';
 
 const SECTIONS = [{ id: 'warm', name: 'Warm-up' }, ...BLOCKS, { id: 'cool', name: 'Cool-down' }, { id: 'end', name: 'Finish' }];
@@ -27,6 +28,8 @@ export async function chooseStep(key, now) {
 export function workoutView() {
   const d = state.draft, root = h('main.page.workout'), body = h('div.body'), dock = h('div.dock');
   let chosen = null, val = 0, hold = null, restEnd = d.rest ?? 0, restAll = d.restAll ?? 90, tick = 0;
+  const moving = new Map(), opened = new Map(); // kept between redraws, so a demonstration doesn't restart after every set
+  const show = (id, name, opts) => { if (!moving.has(id)) moving.set(id, figure(id, name, opts)); return moving.get(id); };
   const save = () => saveDraft(d), section = () => SECTIONS[d.sec], block = () => BLOCKS.find(b => b.id === section().id);
   const firstOpen = b => { for (let i = 0; i < d.ex[b.keys[0]].r.length; i++) for (const key of b.keys) if (d.ex[key].r[i] == null) return { key, i }; return null; };
   const cursor = () => chosen ?? firstOpen(block());
@@ -38,7 +41,7 @@ export function workoutView() {
   const bar = () => h('header.runner', h('button.round', { type: 'button', 'aria-label': 'Leave, and keep this session for later', onclick: () => { location.hash = '#/today'; } }, icon('close')),
     h('ol.sections', SECTIONS.map((s, i) => { const b = BLOCKS.find(x => x.id === s.id), full = b ? !firstOpen(b) : i < d.sec; return h('li', h(`button${i === d.sec ? '.on' : full ? '.full' : ''}`, { type: 'button', 'aria-label': s.name, 'aria-current': i === d.sec ? 'step' : null, onclick: () => go(i) })); })));
 
-  const checklist = (items, field) => h('ul.checks', items.map(w => h('li', h('label', h('input', { type: 'checkbox', checked: d[field].includes(w.id), onchange: e => { d[field] = e.target.checked ? [...d[field], w.id] : d[field].filter(x => x !== w.id); save(); } }), h('span', h('b', w.n), h('span.quiet', w.dose), h('span', w.text))), video(w))));
+  const checklist = (items, field) => h('ul.checks', items.map(w => h('li', h('label', h('input', { type: 'checkbox', checked: d[field].includes(w.id), onchange: e => { d[field] = e.target.checked ? [...d[field], w.id] : d[field].filter(x => x !== w.id); save(); } }), h('span', h('b', w.n), h('span.quiet', w.dose), h('span', w.text))), show(w.id, w.n, { small: true }), video(w))));
 
   function card(key) {
     const e = d.ex[key], step = stepOf(key, e), [lo, hi] = rangeOf(key, step), at = cursor(), last = history(state.log, key, e.s, e.b)[0];
@@ -47,7 +50,7 @@ export function workoutView() {
       h('div.rings', e.r.map((r, i) => { const on = at?.key === key && at.i === i;
         return ring(r ?? e.t[i], r != null ? (on && chosen ? 'done picked' : 'done') : on ? 'now' : 'wait', { onclick: () => { stopHold(); chosen = { key, i }; aim(chosen); draw(); }, 'aria-label': `Set ${i + 1}: ${r != null ? `${r} done` : `aim for ${e.t[i]}`}`, 'aria-pressed': String(on) }); }),
       last && h('span.quiet', `Last time ${last.r.map(n => n ?? '–').join(' · ')}`)),
-      h('details', h('summary', 'How to do it'), cues(step), video(step)));
+      h('details', { open: opened.get(step.id) ?? (!last && at?.key === key), ontoggle: e => { if (e.target.isConnected && e.target.open !== (!last && at?.key === key)) opened.set(step.id, e.target.open); } }, h('summary', 'How to do it'), show(step.id, step.n), cues(step), video(step)));
   }
   async function change(key) {
     const e = d.ex[key], to = await chooseStep(key, e);
@@ -64,8 +67,10 @@ export function workoutView() {
     stopHold(); wake(); e.r[at.i] = val; chosen = null;
     if (fresh && b.id === 'core' && !firstOpen(b)) restEnd = d.rest = 0; // nothing left to rest for
     else if (fresh) { restAll = b.id === 'core' ? settings().restCore : settings().rest; restEnd = d.rest = Date.now() + restAll * 1000; d.restAll = restAll; }
-    aim(cursor()); save(); draw();
+    aim(cursor()); save(); draw(); follow();
   }
+  /** Bring the next exercise into view if it's off the screen. */
+  function follow() { const card = body.querySelector('.active'); if (!card) return; const r = card.querySelector('.rings').getBoundingClientRect(); if (r.top < 0 || r.bottom > dock.getBoundingClientRect().top) card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   function startHold() {
     wake(); const from = Date.now() + 3000, goal = val; restEnd = d.rest = 0; let rung = false;
     hold = { from, timer: setInterval(() => { const s = Math.floor((Date.now() - from) / 1000); if (s >= goal && !rung) { rung = true; beep(2, 880); } drawDock(); }, 200) };

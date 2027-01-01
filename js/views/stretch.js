@@ -1,6 +1,7 @@
 import { state, saveDraft, record } from '../store.js';
 import { STRETCHES, ROUNDS, PULSE } from '../plan.js';
 import { h, icon, svg, cues, video, toast, plural, clock } from '../ui.js';
+import { figure } from '../figure.js';
 import { beep, wake } from '../timer.js';
 
 /** The whole session as a flat list of timed parts. */
@@ -16,7 +17,8 @@ function timeline(list) {
 export function stretchView() {
   const d = state.draft, list = STRETCHES.filter(s => d.area === 'all' || s.area === d.area), line = timeline(list), root = h('main.page.stretch');
   let i = Math.min(d.at, line.length), left = (line[i]?.secs ?? 0) * 1000, end = 0;
-  const save = () => saveDraft(d);
+  const save = () => saveDraft(d), moving = new Map();
+  const show = p => { const flip = p.side === 'Second side', key = p.s.id + flip; if (!moving.has(key)) moving.set(key, figure(p.s.id, p.s.n, { flip })); return moving.get(key); };
   const seconds = () => Math.max(0, Math.ceil((end ? end - Date.now() : left) / 1000));
   const big = h('output.big'), R = 104, C = 2 * Math.PI * R, arc = svg('circle', { cx: 120, cy: 120, r: R, class: 'arc', 'stroke-dasharray': C });
   function play() { wake(); end = Date.now() + left; draw(); }
@@ -37,8 +39,9 @@ export function stretchView() {
     face();
     const later = line.slice(i + 1).reduce((a, b) => a + b.secs, 0);
     root.replaceChildren(h('header.runner', close(), h('p.quiet', `Stretch ${p.n + 1} of ${list.length}, about ${Math.max(1, Math.round(later / 60))} min left`)),
-      h('div.player', h('div.dial', svg('svg', { viewBox: '0 0 240 240', 'aria-hidden': 'true' }, svg('circle', { cx: 120, cy: 120, r: R, class: 'track' }), arc), big),
-        h('div.stack', h('h1', { tabindex: '-1' }, p.s.n), h('p.phase', p.name, p.side && h('span.quiet', p.side), p.r != null && h('span.quiet', `Round ${p.r + 1} of 3`)), cues(p.s), video(p.s), h('p.quiet', 'Aim for a strong stretch, never pain. Ease off if anything pinches.'))),
+      h('div.player', show(p), h('div.stack', h('h1', { tabindex: '-1' }, p.s.n),
+        h('div.now', h('div.dial', svg('svg', { viewBox: '0 0 240 240', 'aria-hidden': 'true' }, svg('circle', { cx: 120, cy: 120, r: R, class: 'track' }), arc), big), h('p.phase', p.name, p.side && h('span.quiet', p.side), p.r != null && h('span.quiet', `Round ${p.r + 1} of 3`))),
+        cues(p.s), video(p.s), h('p.quiet', 'Aim for a strong stretch, never pain. Ease off if anything pinches.'))),
       h('div.dock', h('div.logger', h('button.plain', { type: 'button', onclick: () => skip(-1), 'aria-label': 'Previous stretch' }, icon('back')), h('button', { type: 'button', onclick: () => (end ? pause() : play()) }, icon(end ? 'pause' : 'play'), end ? 'Pause' : i || left < p.secs * 1000 ? 'Carry on' : 'Start'), h('button.plain', { type: 'button', onclick: () => skip(1), 'aria-label': 'Skip to the next stretch' }, icon('next')))));
   }
   draw();

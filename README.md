@@ -40,6 +40,7 @@ Plain HTML, CSS and JavaScript with no build step.
 | File | What it does |
 |---|---|
 | `js/plan.js` | Exercises, steps, cues, stretches and the default week. Edit this to change the plan |
+| `js/moves.js`, `js/body.js`, `js/figure.js` | The moving figures: how each exercise goes, the jointed body, and the drawing |
 | `js/coach.js` | Targets, moving up, moving down, streaks |
 | `js/merge.js` | Combines logs from two devices |
 | `js/calendar.js` | The calendar file |
