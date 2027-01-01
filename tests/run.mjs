@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { emptyLog, merge, encode, decode, canon } from '../js/merge.js';
+import * as c from '../js/coach.js';
+import * as p from '../js/plan.js';
+
+const log = (sessions = [], steps = {}) => ({ ...emptyLog(), steps, sessions: Object.fromEntries(sessions.map((s, i) => [`a${i}`, { k: 'strength', t0: i, u: i + 1, ...s }])) });
+
+test('merge keeps both devices, newest change wins, and order does not matter', () => {
+  const a = log([{ d: '2027-01-04' }]), b = emptyLog();
+  b.sessions.b1 = { d: '2027-01-06', u: 5 }; b.sessions.a0 = { x: 1, u: 9 };
+  const m = merge(a, b);
+  assert.equal(Object.keys(m.sessions).length, 2); assert.equal(m.sessions.a0.x, 1);
+  assert.equal(canon(m), canon(merge(b, a))); assert.equal(canon(merge(m, a)), canon(m));
+  assert.equal(c.live(m).length, 1);
+});
+test('a tie settles the same way from both sides', () => {
+  const a = emptyLog(), b = emptyLog(); a.steps.pull = { s: 'scap', u: 3 }; b.steps.pull = { s: 'arch', u: 3 };
+  assert.equal(canon(merge(a, b)), canon(merge(b, a)));
+});
+test('encode and decode round trip, and refuse other files', () => {
+  const a = log([{ d: '2027-01-04', note: 'café “quoted”\n' }]);
+  assert.equal(canon(decode(encode(a))), canon(a));
+  assert.equal(encode(decode(encode(emptyLog()))), encode(emptyLog()));
+  assert.throws(() => decode('{"app":"ishigame"}')); assert.throws(() => decode('nope'));
+});
+test('targets add one rep to the weakest set and stop at the top', () => {
+  assert.deepEqual(c.targets(log(), 'pull'), [5, 5, 5]);
+  const ex = r => ({ d: '2027-01-04', ex: { pull: { s: 'scap', r } } });
+  assert.deepEqual(c.targets(log([ex([6, 6, 5])]), 'pull'), [6, 6, 6]);
+  assert.deepEqual(c.targets(log([ex([8, 8, 8])]), 'pull'), [8, 8, 8]);
+  assert.deepEqual(c.targets(log([ex([6, 5])]), 'pull'), [6, 6, 5]);
+  assert.deepEqual(c.targets(log([ex([7, null, null])]), 'pull'), [8, 7, 7]);
+  assert.deepEqual(c.targets(log([], {}), 'core1'), [10, 10, 10]);
+});
+test('moving up needs three full sets at the top', () => {
+  const up = r => c.advice(log(), { pull: { s: 'scap', r } }).up;
+  assert.equal(up([8, 8, 8])[0].to.s, 'arch'); assert.equal(up([8, 8, 7]).length, 0); assert.equal(up([8, 8]).length, 0);
+  assert.equal(c.advice(log(), { squat: { s: 'shrimp3', r: [8, 8, 8] } }).up.length, 0);
+});
+test('bands go up 10 lb at a time, then to the next step', () => {
+  assert.deepEqual(p.nextBand([10]), [20]); assert.deepEqual(p.nextBand([50]).reduce((a, b) => a + b), 60);
+  assert.equal(p.nextBand([10, 20, 30, 40, 50]), null);
+  const step = p.LADDERS.hinge.steps[0];
+  assert.deepEqual(c.nextUp('hinge', step, [30]), { s: 'rdl', b: [40] }); assert.equal(c.nextUp('hinge', step, [10, 50]).s, 'sldl');
+  assert.deepEqual(c.nextUp('core2', p.LADDERS.core2.steps[0], [50]).b.reduce((a, b) => a + b), 60);
+});
+test('suggests easier only after two weak sessions', () => {
+  const weak = { pull: { s: 'pullneg', r: [3, 2, 2] } };
+  assert.equal(c.advice(log(), weak).down.length, 0);
+  assert.equal(c.advice(log([{ d: '2027-01-04', ex: weak }]), weak).down[0].to.s, 'arch');
+});
+test('streak counts full weeks and does not punish the current one', () => {
+  const s = ['2026-12-21', '2026-12-23', '2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01', '2027-01-04'].map(d => ({ d }));
+  assert.equal(c.weekStreak(log(s), 3, new Date(2027, 0, 5)), 2); assert.equal(c.weekStreak(log(), 3, new Date(2027, 0, 5)), 0);
+});
+test('climb always rises with the step', () => {
+  assert.ok(c.climb('pull', { s: 'scap', r: [8, 8, 8] }) < c.climb('pull', { s: 'arch', r: [10] }));
+});
+test('the plan is well formed', () => {
+  const ids = [...Object.values(p.LADDERS).flatMap(l => l.steps), ...p.STRETCHES, ...p.WARMUP].map(s => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const k of p.BLOCKS.flatMap(b => b.keys)) assert.ok(p.LADDERS[k]);
+  for (const w of p.WARMUP) if (w.from) assert.ok(p.LADDERS[w.from[0]].steps.some(s => s.id === w.from[1]));
+  for (const id of p.COOLDOWN) assert.ok(p.STRETCHES.some(s => s.id === id));
+});

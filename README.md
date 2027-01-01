@@ -1,0 +1,45 @@
+# Yanagi
+
+柳, willow: bends without breaking. A bodyweight strength and flexibility plan, workout guide and log for a pull-up bar, rings and resistance tubes. It installs from the browser on Android and Windows, works offline, and syncs through a private GitHub repo you own.
+
+This repo only holds the app. Your workouts, notes and measurements are never stored here.
+
+## Set it up
+
+**1. Put the app online (once).** In **Settings > Pages**, set **Branch** to `main`, folder `/ (root)`, and press **Save**. After a minute or two it's at `https://mpshana2.github.io/yanagi/`.
+
+**2. Connect your log on the PC.** Open that address in Chrome or Edge, go to **Settings > Sync**, and follow the two steps there. You need the private repo `yanagi-log` and a token that can only reach that repo, with **Contents: Read and write**.
+
+**3. Add your phone.** On the PC choose **Settings > Sync > Add another device** and scan the code with the phone's camera. Then use Chrome's menu, **Add to Home screen > Install**. The code contains your token, so don't share it.
+
+## The plan
+
+Three full-body strength days and two stretch days a week. You can move the days around in **Plan**.
+
+- **Strength** follows the r/bodyweightfitness [Recommended Routine](https://redditbwf.github.io/wiki/recommended_routine.html): three pairs (pull-up and squat, dip and hinge, row and push-up) and a core triplet. 3 sets of 5–8 reps, 8–12 for core, 10–30 seconds for holds. Three full sets at the top of the range offers the next step.
+- **Stretching** follows r/flexibility's Starting to Stretch: ten stretches, each with three rounds of ten pulses and a 10, 20 then 30 second hold.
+- **Changed to fit the kit:** dips start with ring supports, the hinge ladder uses tubes and ring hamstring curls, and the pull-up ladder uses negatives because tubes with handles aren't made to hold body weight.
+
+## Good to know
+
+- Sync is one file, `log.json`, in the private repo. Every sync is a commit, so older versions stay in its history.
+- If the same record is changed on two offline devices, the later change counts. Sessions logged on different devices are all kept.
+- The token lasts up to a year. When it ends, the app asks for a new one.
+- Other apps on the same `github.io` address share the browser's storage. When removing one, leave "Also clear data" unticked.
+
+## How it's built
+
+Plain HTML, CSS and JavaScript with no build step.
+
+| File | What it does |
+|---|---|
+| `js/plan.js` | Exercises, steps, cues, stretches and the default week. Edit this to change the plan |
+| `js/coach.js` | Targets, moving up, moving down, streaks |
+| `js/merge.js` | Combines logs from two devices |
+| `js/store.js`, `js/sync.js` | Saving on the device, and syncing with GitHub |
+| `js/views/` | One file per screen |
+| `tests/run.mjs` | `npm test` |
+
+After changing any file, raise `VERSION` in both `sw.js` and `js/ui.js` so installed copies notice. Keep the `id` of every exercise once it has been logged.
+
+Font: Archivo (SIL Open Font License). QR codes: qrcode-generator by Kazuhiko Arase (MIT).
