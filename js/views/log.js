@@ -1,13 +1,13 @@
 import { state, settings, record, remove, newId } from '../store.js';
-import { LADDERS, STRETCHES, CHECKS, KINDS, MINIS } from '../plan.js';
+import { LADDERS, STRETCHES, CHECKS, KINDS, MINIS, extraOf } from '../plan.js';
 import { live, fromIso, iso, weekStreak } from '../coach.js';
 import { h, icon, toast, dialog, plural, dayText, bandText, ring } from '../ui.js';
 import { chart } from '../chart.js';
 import { bestsCard, effort } from './more.js';
 
 const nameOf = (key, e) => LADDERS[key].steps.find(s => s.id === e.s) ?? { n: e.s };
-const kindOf = s => s.k === 'mini' ? 'mini session' : KINDS[s.k].toLowerCase(), miniName = s => MINIS.find(m => m.id === s.m)?.n ?? 'Mini session';
-const summary = s => s.k === 'mini' ? miniName(s) : s.k === 'strength' ? `${plural(Object.values(s.ex).reduce((n, e) => n + e.r.filter(r => r != null).length, 0), 'set')}, ${plural(Object.keys(s.ex).length, 'exercise')}` : plural(s.st.length, 'stretch', 'stretches');
+const extraName = s => extraOf(s.m)?.n ?? 'Extra', kindOf = s => s.k === 'extra' ? extraName(s).toLowerCase() : s.away ? 'bands-only strength' : s.k === 'mini' ? 'mini session' : KINDS[s.k].toLowerCase(), miniName = s => MINIS.find(m => m.id === s.m)?.n ?? 'Mini session';
+const summary = s => s.k === 'mini' ? miniName(s) : s.ex ? `${plural(Object.values(s.ex).reduce((n, e) => n + e.r.filter(r => r != null).length, 0), 'set')}, ${plural(Object.keys(s.ex).length, 'exercise')}` : plural(s.st.length, 'stretch', 'stretches');
 const minutes = s => plural(Math.max(1, Math.round((s.t1 - s.t0) / 60000)), 'minute');
 const readings = () => Object.entries(state.log.checks).filter(([, c]) => !c.x).map(([id, c]) => ({ id, ...c })).sort((a, b) => a.d.localeCompare(b.d) || a.u - b.u);
 
@@ -42,7 +42,7 @@ export function sessionView(id) {
   const { u, ...keep } = structuredClone(s);
   const save = async () => { await record('sessions', id, structuredClone(keep)); toast('Saved.'); };
   const note = h('textarea', { rows: 3, name: 'note', onchange: async e => { const t = e.target.value.trim(); if (t) keep.note = t; else delete keep.note; await save(); } }); note.value = s.note ?? '';
-  return h('main.page', h('a.back', { href: '#/log' }, icon('back'), 'Log'), h('header', h('h1', { tabindex: '-1' }, dayText(fromIso(s.d), { weekday: 'long', day: 'numeric', month: 'long' })), h('p.quiet', `${s.k === 'mini' ? miniName(s) : KINDS[s.k]}, ${minutes(s)}`)),
+  return h('main.page', h('a.back', { href: '#/log' }, icon('back'), 'Log'), h('header', h('h1', { tabindex: '-1' }, dayText(fromIso(s.d), { weekday: 'long', day: 'numeric', month: 'long' })), h('p.quiet', `${s.k === 'mini' ? miniName(s) : s.k === 'extra' ? `${extraName(s)}, extra session` : s.away ? 'Strength, bands only' : KINDS[s.k]}, ${minutes(s)}`)),
     s.ex && h('section', h('p.quiet', 'Change a number to correct it.'), h('ul.edit', Object.entries(keep.ex).map(([key, e]) => { const step = nameOf(key, e); return h('li', h('div', h('b', step.n), h('span.quiet', [step.hold ? 'seconds' : 'reps', e.b && bandText(e.b)].filter(Boolean).join(', '))), h('div.nums', e.r.map((r, i) => { const box = h('input', { type: 'number', min: '0', max: '600', inputmode: 'numeric', 'aria-label': `${step.n}, set ${i + 1}`, onchange: async x => { e.r[i] = x.target.value === '' ? null : Math.max(0, Math.round(Number(x.target.value))); await save(); } }); box.value = r ?? ''; return box; })), effort(e, step.n.toLowerCase(), save)); }))),
     s.st?.length > 0 && h('section', h('h2', 'Stretches'), h('ul.cues', s.st.map(x => h('li', STRETCHES.find(t => t.id === x)?.n ?? x)))),
     h('div.fields', h('label.field', 'Date', h('input', { type: 'date', value: s.d, max: iso(new Date()), onchange: async e => { if (e.target.value) { keep.d = e.target.value; await save(); } } })), h('label.field', 'Note', note)),

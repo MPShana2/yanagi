@@ -4,7 +4,7 @@ import { DEFAULT_WEEK } from './plan.js';
 
 const DB = 'yanagi';
 /** Settings that follow you to every device. */
-export const DEFAULTS = { week: DEFAULT_WEEK, rest: 90, restCore: 60, time: '' };
+export const DEFAULTS = { week: DEFAULT_WEEK, rest: 90, restCore: 60, time: '', away: null };
 /** Settings that belong to this device only. */
 export const LOCAL_DEFAULTS = { theme: 'auto', sound: true, buzz: true, guide: true, voice: true, voiceId: '', voiceRate: 1, voiceLoud: 1, pace: 1 };
 export const state = { log: emptyLog(), gh: null, local: { ...LOCAL_DEFAULTS }, draft: null, update: null };

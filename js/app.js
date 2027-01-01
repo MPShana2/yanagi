@@ -10,6 +10,7 @@ import { stretchView } from './views/stretch.js';
 import { guidedWorkout, miniView, miniList } from './views/guided.js';
 import { monthView, challengesView } from './views/more.js';
 import { planView, ladderView } from './views/plan.js';
+import { awayView, extrasView } from './views/bands.js';
 import { habitsView } from './views/habits.js';
 import { logView, sessionView } from './views/log.js';
 import { settingsView } from './views/settings.js';
@@ -42,13 +43,13 @@ async function join(code) {
 async function render() {
   const [name = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (name === 'join') await join(arg ?? '');
-  const inMini = name === 'mini' && !!arg, busy = (name === 'workout' && state.draft?.k === 'strength') || (name === 'stretch' && state.draft?.k === 'stretch');
+  const inMini = name === 'mini' && !!arg, busy = (name === 'workout' && ['strength', 'extra'].includes(state.draft?.k)) || (name === 'stretch' && state.draft?.k === 'stretch');
   const view = busy ? (name === 'workout' ? (state.draft.guided ? guidedWorkout() : workoutView()) : stretchView())
-    : name === 'mini' ? (arg ? miniView(arg) : miniList()) : name === 'month' ? monthView(arg) : name === 'challenges' ? challengesView()
+    : name === 'mini' ? (arg ? miniView(arg) : miniList()) : name === 'month' ? monthView(arg) : name === 'challenges' ? challengesView() : name === 'away' ? awayView() : name === 'extras' ? extrasView()
     : name === 'habits' ? habitsView() : name === 'plan' ? (arg ? ladderView(arg) : planView()) : name === 'log' ? (arg ? sessionView(arg) : logView())
     : name === 'settings' || name === 'join' ? settingsView(installEvent && install) : todayView();
   cleanup?.(); cleanup = view.cleanup ?? null;
-  const tab = TABS.some(t => t[0] === name) ? name : name === 'join' ? 'settings' : name === 'month' ? 'log' : 'today', key = busy ? name + !!state.draft.guided : ['habits', 'mini', 'month', 'challenges'].includes(name) ? `${name}/${arg ?? ''}` : `${tab}/${arg ?? ''}`.replace(/\/$/, '');
+  const tab = TABS.some(t => t[0] === name) ? name : name === 'join' ? 'settings' : name === 'month' ? 'log' : 'today', key = busy ? name + !!state.draft.guided : ['habits', 'mini', 'month', 'challenges', 'away', 'extras'].includes(name) ? `${name}/${arg ?? ''}` : `${tab}/${arg ?? ''}`.replace(/\/$/, '');
   document.body.classList.toggle('training', busy || inMini); keepAwake(busy || inMini);
   for (const a of nav.children) a.toggleAttribute('aria-current', a.dataset.tab === tab);
   const same = key === route; route = key;

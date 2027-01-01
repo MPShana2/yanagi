@@ -205,6 +205,6 @@ export const shapeOf = (move, shapes, j, secs, small = false) => { build(move, s
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 /** The trainer's own colours, for light and dark screens. */
 export const LOOKS = Object.fromEntries(Object.entries({
-  light: { skin: '#e6b08c', hair: '#3a2c28', eye: '#2a211f', glint: '#ffffff', lip: '#b56a5c', top: '#7faa62', trim: '#f1f0e6', shorts: '#3c4650', shoe: '#eceae2', sole: '#c98f45', bar: '#d2303e', rack: '#8d979f', strap: '#3f474e', wood: '#dca765', box: '#8f9aa3', pad: '#c3ccd2', wall: '#e3e7ea', yellow: '#e8c412', blue: '#3a62b8' },
-  dark: { skin: '#e3ae8b', hair: '#4a3832', eye: '#2a211f', glint: '#ffffff', lip: '#b56a5c', top: '#86b468', trim: '#f1f0e6', shorts: '#66737f', shoe: '#e6e4dc', sole: '#c98f45', bar: '#e0404e', rack: '#7b8790', strap: '#9aa5ae', wood: '#dca765', box: '#55606a', pad: '#7c8892', wall: '#333b42', yellow: '#eccb22', blue: '#5d86da' },
+  light: { skin: '#e6b08c', hair: '#3a2c28', eye: '#2a211f', glint: '#ffffff', lip: '#b56a5c', top: '#7faa62', trim: '#f1f0e6', shorts: '#3c4650', shoe: '#eceae2', sole: '#c98f45', bar: '#d2303e', rack: '#8d979f', strap: '#3f474e', wood: '#dca765', box: '#8f9aa3', pad: '#c3ccd2', wall: '#e3e7ea', yellow: '#e8c412', red: '#cf2f38', blue: '#3a62b8' },
+  dark: { skin: '#e3ae8b', hair: '#4a3832', eye: '#2a211f', glint: '#ffffff', lip: '#b56a5c', top: '#86b468', trim: '#f1f0e6', shorts: '#66737f', shoe: '#e6e4dc', sole: '#c98f45', bar: '#e0404e', rack: '#7b8790', strap: '#9aa5ae', wood: '#dca765', box: '#55606a', pad: '#7c8892', wall: '#333b42', yellow: '#eccb22', red: '#e24a53', blue: '#5d86da' },
 }).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([n, c]) => [n, rgb(c)]))]));

@@ -47,10 +47,17 @@ export function scene(move, u, flip) {
       });
     }
     if (p.band) {
-      const [a, b] = p.band, line = (m, n) => out.push({ kind: 'line', pts: [m, n], w: 2.6, c: p.tube, over: true });
-      if (a === 'handR') line(j.hand.r, j.hand.l); else if (a === 'hands') line(j.hand.r, [b[0], b[1], b[2] * S]); else points[a].forEach((q, i) => line(q, points[b][i]));
+      // from hands or feet to each other or to a fixed point. R is the working side, which swaps over with the figure
+      const [a, b] = p.band, R1 = flip ? 'l' : 'r', L1 = flip ? 'r' : 'l', sole = v => add(v, p.sole ?? [3, -5, 0]), line = (m, n) => out.push({ kind: 'line', pts: [m, n], w: 2.6, c: p.tube, over: true });
+      const one = n => (Array.isArray(n) ? [n[0], n[1], n[2] * S] : { hands: j.hand[R1], handR: j.hand[R1], handL: j.hand[L1], footR: j.foot[R1], soleL: sole(j.foot[L1]) }[n]);
+      if (points[a]) points[a].forEach((q, i) => line(q, b === 'sole' ? sole([j.foot.r, j.foot.l][i]) : points[b]?.[i] ?? one(b))); else line(one(a), one(b));
     }
     if (p.box) { const [x0, x1, y0, y1, z0, z1] = p.box, V = (x, y, z) => [x, y, z]; out.push({ kind: 'box', faces: [[V(x0, y1, z0), V(x1, y1, z0), V(x1, y1, z1), V(x0, y1, z1)], [V(x0, y0, z1), V(x1, y0, z1), V(x1, y1, z1), V(x0, y1, z1)], [V(x0, y0, z0), V(x1, y0, z0), V(x1, y1, z0), V(x0, y1, z0)], [V(x1, y0, z0), V(x1, y0, z1), V(x1, y1, z1), V(x1, y1, z0)], [V(x0, y0, z0), V(x0, y0, z1), V(x0, y1, z1), V(x0, y1, z0)]], normals: [[0, 1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]] }); }
+    if (p.towel) out.push({ kind: 'line', pts: [[j.foot.r[0] - 2, 1.6, 17], [j.foot.r[0] - 2, 1.6, -17]], w: 3.2, c: 'rack' });
+    if (p.door) { // a door facing the figure, or beside it: [x] or [x, z]
+      const [x, z] = p.door, at = z == null ? (s, y) => [x, y, s * 42] : (s, y) => [x + s * 42, y, z * S], frame = [at(-1, 0), at(-1, 200), at(1, 200), at(1, 0)];
+      out.push({ kind: 'sheet', pts: [frame[0], frame[3], frame[2], frame[1]] }, ...[0, 1, 2].map(i => ({ kind: 'line', pts: [frame[i], frame[i + 1]], w: 4, c: 'rack' })));
+    }
     if (p.wall) out.push({ kind: 'sheet', pts: [[p.wall, 0, -55], [p.wall, 0, 55], [p.wall, 185, 55], [p.wall, 185, -55]] });
     if (p.wallz) out.push({ kind: 'sheet', pts: [[-65, 0, p.wallz * S], [65, 0, p.wallz * S], [65, 185, p.wallz * S], [-65, 185, p.wallz * S]] });
   }
@@ -89,7 +96,7 @@ export function framing(move, yaw, flip, ratio) {
   for (let i = 0; i < 14; i++) for (const s of scene(move, clockwork(move, total * i / 14).u, flip).shapes) if (s.c !== 'strap' && s.c !== 'rack' && s.kind !== 'sheet') for (const v of allPoints(s)) { const q = look(v), r = s.kind === 'limb' ? Math.max(...s.r) : s.kind === 'head' ? 11 : 4; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
   return { k: .88 * Math.min(1 / (x1 - x0), ratio / (y1 - y0)), x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
-export const coloursFrom = el => Object.fromEntries(['floor', 'edge', 'skin', 'hair', 'shirt', 'shorts', 'shoe', 'bar', 'rack', 'strap', 'wood', 'box1', 'box2', 'box3', 'yellow', 'blue'].map(n => [n, css(el, `--fig-${n}`)]));
+export const coloursFrom = el => Object.fromEntries(['floor', 'edge', 'skin', 'hair', 'shirt', 'shorts', 'shoe', 'bar', 'rack', 'strap', 'wood', 'box1', 'box2', 'box3', 'yellow', 'red', 'blue'].map(n => [n, css(el, `--fig-${n}`)]));
 
 /** The animation for an exercise, or null if there isn't one. `flip` shows the other side. */
 export function figure(id, name, { flip = false, small = false } = {}) {

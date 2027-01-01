@@ -1,7 +1,7 @@
 // The instructor: runs a whole workout, or a mini session, by voice, so the phone can stay where you put it.
 import { state, settings, saveDraft, record, remove, newId, setLocal } from '../store.js';
-import { LADDERS, BLOCKS, MINIS, stepIndex } from '../plan.js';
-import { bestSet, current, iso, live } from '../coach.js';
+import { LADDERS, MINIS, stepIndex, sectionsOf } from '../plan.js';
+import { bestSet, isAway, iso, live } from '../coach.js';
 import { workoutScript, miniScript, miniOf, length, PHRASES } from '../script.js';
 import { runner } from '../runner.js';
 import { MOVES } from '../moves.js';
@@ -11,7 +11,6 @@ import { say, hush, canSpeak, prepare, loadVoice } from '../voice.js';
 import { h, icon, svg, clock, plural, toast } from '../ui.js';
 
 const again = () => dispatchEvent(new Event('hashchange'));
-const SECTION = ['warm', ...BLOCKS.map(b => b.id), 'cool'], TITLE = { warm: 'Warm-up', cool: 'Cool-down', ...Object.fromEntries(BLOCKS.map(b => [b.id, b.name])) };
 
 /** The screen both share. `own` supplies what differs: title(part), done(part), over(), leave(), and extra buttons. */
 function player(parts, at, own) {
@@ -56,7 +55,7 @@ function player(parts, at, own) {
 }
 
 export function guidedWorkout() {
-  const d = state.draft, parts = workoutScript(d.ex, { rest: settings().rest, restCore: settings().restCore, pace: state.local.pace }), cap = {};
+  const d = state.draft, sections = sectionsOf(d), parts = workoutScript(d, { rest: settings().rest, restCore: settings().restCore, pace: state.local.pace }), cap = {};
   const open = parts.findIndex(p => p.set && d.ex[p.set.key].r[p.set.i] == null), logged = Object.values(d.ex).some(e => e.r.some(r => r != null));
   const before = n => { while (n > 0 && !/\/(r|rest)$/.test(parts[n].id)) n--; return n; };
   let at = parts.findIndex(p => p.id === d.part);
@@ -65,7 +64,7 @@ export function guidedWorkout() {
   const save = () => saveDraft(d), setId = s => `${s.key}/${s.i}`;
   const log = (s, n) => { d.ex[s.key].r[s.i] = n; save(); };
   return player(parts, at, {
-    title: p => TITLE[p.sec], leaving: 'Leave, and keep this session for later', leave: () => { location.hash = '#/today'; },
+    title: p => sections.find(s => s.id === p.sec).name, leaving: 'Leave, and keep this session for later', leave: () => { location.hash = '#/today'; },
     at: p => { d.part = p.id; save(); }, close: () => { if (state.draft === d) save(); },
     done(p) {
       if (p.set) log(p.set, Math.min(p.set.n, cap[setId(p.set)] ?? p.set.n));
@@ -77,16 +76,17 @@ export function guidedWorkout() {
     fix(s, draw) { const e = d.ex[s.key], step = LADDERS[s.key].steps[stepIndex(s.key, e.s)], by = step.hold ? 5 : 1, n = e.r[s.i]; if (n == null) return null;
       const nudge = x => { log(s, Math.max(0, n + x)); draw(); };
       return h('div.fix', h('span', `${step.n}: `, h('b', `${n} ${step.hold ? 's' : n === 1 ? 'rep' : 'reps'} logged`)), h('button.plain', { type: 'button', 'aria-label': `${by} less`, onclick: () => nudge(-by) }, '−'), h('button.plain', { type: 'button', 'aria-label': `${by} more`, onclick: () => nudge(by) }, '+')); },
-    extra: p => h('button.link', { type: 'button', onclick: async () => { hush(); d.guided = false; d.part = null; d.sec = SECTION.indexOf(p.sec); await save(); again(); } }, 'Log it myself instead'),
-    async over() { d.guided = false; d.part = null; d.sec = SECTION.length; await save(); say(PHRASES.over); again(); },
+    extra: p => h('button.link', { type: 'button', onclick: async () => { hush(); d.guided = false; d.part = null; d.sec = sections.findIndex(s => s.id === p.sec); await save(); again(); } }, 'Log it myself instead'),
+    async over() { d.guided = false; d.part = null; d.sec = sections.length - 1; await save(); say(PHRASES.over); again(); },
   });
 }
 
 /* ---------- mini sessions ---------- */
-const minutes = m => Math.max(1, Math.round(length(miniScript(m, state.log, { pace: state.local.pace })) / 60));
+const awayToday = () => isAway(settings().away, iso(new Date())), ours = () => MINIS.filter(m => !m.home || !awayToday());
+const minutes = m => Math.max(1, Math.round(length(miniScript(m, state.log, { pace: state.local.pace, away: awayToday() })) / 60));
 export const minisOn = day => live(state.log).filter(s => s.k === 'mini' && s.d === day);
 /** One that suits the time of day and hasn't been done yet today. */
-export function suggest(now = new Date()) { const did = new Set(minisOn(iso(now)).map(s => s.m)), t = now.getHours(), fits = MINIS.filter(m => t >= m.when[0] && t < m.when[1]), fresh = fits.filter(m => !did.has(m.id)); return fresh.at(-1) ?? MINIS.find(m => !did.has(m.id)) ?? MINIS[0]; }
+export function suggest(now = new Date()) { const did = new Set(minisOn(iso(now)).map(s => s.m)), t = now.getHours(), all = ours(), fits = all.filter(m => t >= m.when[0] && t < m.when[1]), fresh = fits.filter(m => !did.has(m.id)); return fresh.at(-1) ?? all.find(m => !did.has(m.id)) ?? all[0]; }
 export function miniCard() {
   const m = suggest(), n = minisOn(iso(new Date())).length;
   return h('section.card.mini', h('div.row', h('h2', 'Got a few minutes?'), h('span.quiet', n ? `${plural(n, 'mini')} done today` : 'Any day, rest days too')), h('p', h('b', `${m.n}.`), ` ${m.why}`),
@@ -95,7 +95,7 @@ export function miniCard() {
 export function miniList() {
   const did = minisOn(iso(new Date())).map(s => s.m);
   return h('main.page', h('a.back', { href: '#/today' }, icon('back'), 'Today'), h('header', h('h1', { tabindex: '-1' }, 'Mini sessions'), h('p.quiet', 'Small add-ons for any time of day. They don’t replace a workout or change your targets. Ease in, since you won’t be warm.')),
-    h('ul.entries', MINIS.map(m => h('li', h('a', { href: `#/mini/${m.id}`, onclick: wake }, h('b', `${m.n}, ${plural(minutes(m), 'minute')}`), h('span.quiet', m.why), did.includes(m.id) && h('span.quiet', 'Done today'))))));
+    h('ul.entries', ours().map(m => h('li', h('a', { href: `#/mini/${m.id}`, onclick: wake }, h('b', `${m.n}, ${plural(minutes(m), 'minute')}`), h('span.quiet', m.why), did.includes(m.id) && h('span.quiet', 'Done today'))))));
 }
 export function miniView(id) {
   const m = miniOf(id); if (!m) return miniList();
@@ -110,5 +110,5 @@ export function miniView(id) {
         h('div.actions', h('a.button', { href: '#/today' }, 'Back to Today'), worked > 0 && h('button.link', { type: 'button', onclick: async () => { await remove('sessions', key); location.hash = '#/today'; toast('Mini session removed.'); } }, 'Don’t count it'))));
     },
   };
-  return player(miniScript(m, state.log, { pace: state.local.pace }), 0, own);
+  return player(miniScript(m, state.log, { pace: state.local.pace, away: awayToday() }), 0, own);
 }

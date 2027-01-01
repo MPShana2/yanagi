@@ -4,7 +4,7 @@ import { state, kept, keep } from './store.js';
 import { audio } from './timer.js';
 import { sentences } from './script.js';
 
-const PACK = 1; // raise this after recording again
+const PACK = 2; // raise this after recording again
 export const RECORDED = [['heart', 'Heart, American woman'], ['emma', 'Emma, British woman'], ['michael', 'Michael, American man']];
 const synth = globalThis.speechSynthesis, held = new Set(); // some browsers drop a sentence that nothing refers to
 
@@ -23,7 +23,9 @@ export function loadVoice() {
   const work = (async () => {
     try {
       let got = await kept('voice');
-      if (got?.name !== name || got.v !== PACK) { const res = await fetch(`voice/${name}.bin?${PACK}`); if (!res.ok) throw new Error(res.status); got = { name, v: PACK, body: await res.arrayBuffer() }; unpack(got.body); if (chosen() === name) await keep('voice', got).catch(() => {}); }
+      if (got?.name !== name || got.v !== PACK) try {
+        const res = await fetch(`voice/${name}.bin?${PACK}`); if (!res.ok) throw new Error(res.status); const now = { name, v: PACK, body: await res.arrayBuffer() }; unpack(now.body); got = now; if (chosen() === name) await keep('voice', got).catch(() => {});
+      } catch (e) { if (got?.name !== name) throw e; } // no connection: older recordings of this voice still cover most lines
       if (chosen() !== name) return false;
       pack = { name, ...unpack(got.body) }; clips.clear(); return true;
     } catch { return false; } finally { if (loading?.name === name) loading = null; }

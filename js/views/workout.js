@@ -1,5 +1,5 @@
 import { state, settings, saveDraft, record } from '../store.js';
-import { LADDERS, BLOCKS, STRETCHES, COOLDOWN, BANDS, stepIndex, rangeOf } from '../plan.js';
+import { LADDERS, STRETCHES, COOLDOWN, BANDS, stepIndex, rangeOf, blocksOf, sectionsOf } from '../plan.js';
 import { advice, bestSet, history, newBests, targets } from '../coach.js';
 import { warmups } from '../script.js';
 import { effort } from './more.js';
@@ -7,7 +7,6 @@ import { h, icon, dialog, toast, clock, cues, video, doseText, bandText, ring, p
 import { figure } from '../figure.js';
 import { beep, wake } from '../timer.js';
 
-const SECTIONS = [{ id: 'warm', name: 'Warm-up' }, ...BLOCKS, { id: 'cool', name: 'Cool-down' }, { id: 'end', name: 'Finish' }];
 const stepOf = (key, e) => LADDERS[key].steps[stepIndex(key, e.s)];
 
 /** Picks a step and band. Returns {s, b} or null. */
@@ -27,7 +26,7 @@ export async function chooseStep(key, now) {
 }
 
 export function workoutView() {
-  const d = state.draft, root = h('main.page.workout'), body = h('div.body'), dock = h('div.dock');
+  const d = state.draft, BLOCKS = blocksOf(d), SECTIONS = sectionsOf(d), root = h('main.page.workout'), body = h('div.body'), dock = h('div.dock');
   let chosen = null, val = 0, hold = null, restEnd = d.rest ?? 0, restAll = d.restAll ?? 90, tick = 0;
   const moving = new Map(), opened = new Map(); // kept between redraws, so a demonstration doesn't restart after every set
   const show = (id, name, opts) => { if (!moving.has(id)) moving.set(id, figure(id, name, opts)); return moving.get(id); };
@@ -40,7 +39,7 @@ export function workoutView() {
   function go(n) { stopHold(); d.sec = Math.max(0, Math.min(SECTIONS.length - 1, n)); chosen = null; if (block()) aim(cursor()); save(); draw(); scrollTo(0, 0); }
 
   const bar = () => h('header.runner', h('button.round', { type: 'button', 'aria-label': 'Leave, and keep this session for later', onclick: () => { location.hash = '#/today'; } }, icon('close')),
-    h('ol.sections', SECTIONS.map((s, i) => { const b = BLOCKS.find(x => x.id === s.id), full = b ? !firstOpen(b) : i < d.sec; return h('li', h(`button${i === d.sec ? '.on' : full ? '.full' : ''}`, { type: 'button', 'aria-label': s.name, 'aria-current': i === d.sec ? 'step' : null, onclick: () => go(i) })); })), section().id !== 'end' && h('button.round', { type: 'button', 'aria-label': 'Let the instructor take over', onclick: async () => { d.guided = true; d.part = null; await save(); dispatchEvent(new Event('hashchange')); } }, icon('voice')));
+    h('ol.sections', SECTIONS.map((s, i) => { const b = BLOCKS.find(x => x.id === s.id), full = b ? !firstOpen(b) : i < d.sec; return h('li', h(`button${i === d.sec ? '.on' : full ? '.full' : ''}`, { type: 'button', 'aria-label': s.name, 'aria-current': i === d.sec ? 'step' : null, onclick: () => go(i) })); })), section().id !== 'end' && (!d.m || BLOCKS.some(firstOpen)) && h('button.round', { type: 'button', 'aria-label': 'Let the instructor take over', onclick: async () => { d.guided = true; d.part = null; await save(); dispatchEvent(new Event('hashchange')); } }, icon('voice')));
 
   const checklist = (items, field) => h('ul.checks', items.map(w => h('li', h('label', h('input', { type: 'checkbox', checked: d[field].includes(w.id), onchange: e => { d[field] = e.target.checked ? [...d[field], w.id] : d[field].filter(x => x !== w.id); save(); } }), h('span', h('b', w.n), h('span.quiet', w.dose), h('span', w.text))), show(w.id, w.n, { small: true }), video(w))));
 
@@ -67,8 +66,8 @@ export function workoutView() {
   function logSet() {
     const at = cursor(), b = block(), e = d.ex[at.key], fresh = e.r[at.i] == null;
     stopHold(); wake(); e.r[at.i] = val; chosen = null;
-    if (fresh && b.id === 'core' && !firstOpen(b)) restEnd = d.rest = 0; // nothing left to rest for
-    else if (fresh) { restAll = b.id === 'core' ? settings().restCore : settings().rest; restEnd = d.rest = Date.now() + restAll * 1000; d.restAll = restAll; }
+    if (fresh && b.light && !firstOpen(b)) restEnd = d.rest = 0; // nothing left to rest for
+    else if (fresh) { restAll = b.light ? settings().restCore : settings().rest; restEnd = d.rest = Date.now() + restAll * 1000; d.restAll = restAll; }
     if (fresh) { const was = bestSet(state.log, at.key, e.s, e.b); if (was && e.r[at.i] > was.n && !e.r.some((r, i) => i !== at.i && r >= e.r[at.i])) toast(`New best: ${e.r[at.i]} ${stepOf(at.key, e).hold ? 'seconds' : 'reps'}.`); }
     aim(cursor()); save(); draw(); follow();
   }
@@ -114,7 +113,7 @@ export function workoutView() {
     const best = newBests(state.log, ex);
     const note = h('textarea', { rows: 3, name: 'note', placeholder: 'How it felt, any aches, ring height', oninput: e => { d.note = e.target.value; save(); } }); note.value = d.note;
     return h('div.stack', h('h1', { tabindex: '-1' }, sets ? 'Good work' : 'Nothing logged yet'),
-      h('p', sets ? `${plural(sets, 'set')} in ${plural(Math.max(1, Math.round((Date.now() - d.t0) / 60000)), 'minute')}.` : 'Go back to a pair and log a set, or leave and come back later.'),
+      h('p', sets ? `${plural(sets, 'set')} in ${plural(Math.max(1, Math.round((Date.now() - d.t0) / 60000)), 'minute')}.` : 'Go back and log a set, or leave and come back later.'),
       best.length > 0 && h('section.card', h('h2', best.length === 1 ? 'A new best' : 'New bests'), h('ul.cues', best.map(b => { const st = stepOf(b.key, b); return h('li', `${st.n}: ${b.n} ${st.hold ? 'seconds' : 'reps'}, up from ${b.was}`); }))),
       sets > 0 && h('section.card', h('h2', 'How hard was it?'), h('p.quiet', 'This sets your next targets. Easy moves every set up, and very hard keeps them the same. Skip any you like.'), Object.keys(ex).map(k => h('div.stack.how', h('b', stepOf(k, d.ex[k]).n), effort(d.ex[k], stepOf(k, d.ex[k]).n.toLowerCase(), () => { save(); draw(true); })))),
       up.length > 0 && h('section.card', h('h2', 'Ready for something harder'), h('p', 'You hit the top of the range on all three sets. Ticked exercises move up next time.', up.some(m => m.wait) && ' Anything that felt very hard is left unticked, so you can settle in first.'), up.map(m => line(m, !m.wait))),
@@ -123,7 +122,7 @@ export function workoutView() {
       sets > 0 && h('div.actions', h('button', { type: 'button', onclick: async e => {
         e.target.disabled = true;
         for (const [key, to] of moves) await record('steps', key, to);
-        await record('sessions', d.id, { k: 'strength', d: d.d, t0: d.t0, t1: Date.now(), ex, ...(d.cool.length && { st: d.cool }), ...(d.note.trim() && { note: d.note.trim() }) });
+        await record('sessions', d.id, { k: d.k, ...(d.m && { m: d.m }), ...(d.away && { away: 1 }), d: d.d, t0: d.t0, t1: Date.now(), ex, ...(d.cool.length && { st: d.cool }), ...(d.note.trim() && { note: d.note.trim() }) });
         await saveDraft(null); location.hash = '#/today'; toast('Workout saved.');
       } }, 'Save workout')));
   }
@@ -131,9 +130,9 @@ export function workoutView() {
   function draw(stay) {
     const s = section(), b = block(), y = scrollY, focus = stay && document.activeElement?.closest('.feel')?.getAttribute('aria-label'), n = focus && [...document.activeElement.parentNode.children].indexOf(document.activeElement);
     if (b && !chosen && cursor() && val === 0) aim(cursor());
-    body.replaceChildren(s.id === 'warm' ? h('div.stack', h('h1', { tabindex: '-1' }, 'Warm-up'), h('p', 'Five to ten easy minutes. Tick things off as you go.'), checklist(warmups(d.ex).map(w => ({ ...w, text: w.c })), 'warm'))
+    body.replaceChildren(s.id === 'warm' ? h('div.stack', h('h1', { tabindex: '-1' }, 'Warm-up'), h('p', d.m ? 'A minute or two to loosen up. Skip it if you’re already warm.' : 'Five to ten easy minutes. Tick things off as you go.'), checklist(warmups(d).map(w => ({ ...w, text: w.c })), 'warm'))
       : s.id === 'cool' ? h('div.stack', h('h1', { tabindex: '-1' }, 'Cool-down'), h('p', 'Optional, and a good time to gain flexibility because you’re warm.'), checklist(COOLDOWN.map(id => STRETCHES.find(x => x.id === id)).map(x => ({ ...x, dose: x.side ? '30–60 seconds each side' : '30–60 seconds', text: x.c[2] })), 'cool'))
-      : s.id === 'end' ? finish() : h('div.stack', h('h1', { tabindex: '-1' }, s.name), h('p.quiet', `One set of each in turn, resting ${s.id === 'core' ? settings().restCore : settings().rest} seconds after every set. Stop one rep before your form breaks.`), h('div.pair', b.keys.map(card)), cursor() && h('button.link.skip', { type: 'button', onclick: () => go(d.sec + 1) }, `Skip ahead to ${SECTIONS[d.sec + 1].name.toLowerCase()}`)));
+      : s.id === 'end' ? finish() : h('div.stack', h('h1', { tabindex: '-1' }, s.name), h('p.quiet', `One set of each in turn, resting ${b.light ? settings().restCore : settings().rest} seconds after every set. Stop one rep before your form breaks.`), h('div.pair', b.keys.map(card)), cursor() && h('button.link.skip', { type: 'button', onclick: () => go(d.sec + 1) }, `Skip ahead to ${SECTIONS[d.sec + 1].name.toLowerCase()}`)));
     root.replaceChildren(bar(), body, dock); drawDock();
     if (stay) { scrollTo(0, y); if (focus) [...body.querySelectorAll('.feel')].find(f => f.getAttribute('aria-label') === focus)?.children[n]?.focus({ preventScroll: true }); }
   }

@@ -2,9 +2,9 @@
 //
 // A part is {id, kind, secs, name, line, fig, flip, cues: [{t, say}]}. Kinds: ready, work, switch, rest.
 // A work part may carry `reps` and `pace` (seconds a rep), and `set` {key, i, n}: what to log when it ends.
-import { LADDERS, BLOCKS, WARMUP, STRETCHES, COOLDOWN, MINIS, bandName, stepIndex, rangeOf } from './plan.js';
+import { LADDERS, WARMUP, STRETCHES, COOLDOWN, MINIS, bandName, stepIndex, rangeOf, blocksOf, extraOf } from './plan.js';
 import { MOVES } from './moves.js';
-import { current } from './coach.js';
+import { current, awayKey } from './coach.js';
 
 /* Everything the instructor says has a recording, one per sentence. After changing any words here or in plan.js, record the new lines: see tools/. */
 export const PHRASES = { best: 'New best.', over: 'That’s everything. Well done. Pick up your phone when you’re ready, and save your workout.', mini: 'Done. Nice work.', swap: 'Switch sides.', last: 'That’s all of them. Well done.', pulses: 'Ten small pulses.', more: 'Ten more pulses.', first: 'First side.', breathe: 'Breathe slowly.',
@@ -51,13 +51,14 @@ const easeIn = (x, secs, sec, all = true) => { const p = { id: `${sec}/${x.id}`,
   if (!x.side) return [head, { ...holding(p, secs, 'Hold, and breathe slowly.'), line: 'Hold and breathe', ...set }];
   return [head, { ...holding({ ...p, id: `${p.id}/a` }, secs, 'Hold, and breathe slowly.'), line: 'First side' }, ready({ ...p, id: `${p.id}/s`, kind: 'switch', line: 'Switch sides', flip: true }, 'Switch sides.', 8), { ...holding({ ...p, id: `${p.id}/b` }, secs, 'Hold, and breathe.'), line: 'Second side', flip: true, ...set }]; };
 
-export const warmups = ex => WARMUP.filter(w => !w.from || stepIndex(w.from[0], ex[w.from[0]].s) >= stepIndex(w.from[0], w.from[1]));
+/** Away from home, the warm-ups that go with the bar and rings drop out with their ladders. */
+export const warmups = ({ ex, m }) => WARMUP.filter(w => m ? extraOf(m).warm.includes(w.id) : !w.from || ex[w.from[0]] && stepIndex(w.from[0], ex[w.from[0]].s) >= stepIndex(w.from[0], w.from[1]));
 
-/** A whole strength session, warm-up to cool-down. `ex` is the draft's exercises: {key: {s, b, r, t}}. */
-export function workoutScript(ex, { rest = 90, restCore = 60, pace = 1 } = {}) {
-  const out = warmups(ex).flatMap(w => loosen(w, pace)), total = ex.pull.r.length, sets = [];
+/** A whole strength session, warm-up to cool-down. The draft is {ex: {key: {s, b, r, t}}, m: which extra session, if it is one}. */
+export function workoutScript(draft, { rest = 90, restCore = 60, pace = 1 } = {}) {
+  const { ex, m } = draft, blocks = blocksOf(draft), out = warmups(draft).flatMap(w => loosen(w, pace)), total = ex[blocks[0].keys[0]].r.length, sets = [];
   out[0] = { ...out[0], cues: [{ t: 0.2, say: `Let’s warm up. ${out[0].cues[0].say}` }, ...out[0].cues.slice(1).map(c => ({ ...c, t: c.t + 2 }))], secs: out[0].secs + 2 };
-  for (const b of BLOCKS) for (let i = 0; i < total; i++) for (const key of b.keys) sets.push({ b, i, key, step: LADDERS[key].steps[stepIndex(key, ex[key].s)], n: ex[key].t[i], first: i === 0 && key === b.keys[0] });
+  for (const b of blocks) for (let i = 0; i < total; i++) for (const key of b.keys) sets.push({ b, i, key, step: LADDERS[key].steps[stepIndex(key, ex[key].s)], n: ex[key].t[i], first: i === 0 && key === b.keys[0] });
   let before = null;
   for (const q of sets) {
     const { b, i, key, step, n } = q, p = { id: `${b.id}/${i}/${key}`, fig: step.id, name: step.n, sec: b.id };
@@ -65,21 +66,23 @@ export function workoutScript(ex, { rest = 90, restCore = 60, pace = 1 } = {}) {
     const pause = before && { ...p, id: `${p.id}/rest`, kind: 'rest', line: `Next: ${lower(step.n)}`, after: before.set };
     if (!before) out.push(ready({ ...p, id: `${p.id}/r`, line: 'Get ready' }, `Warm-up done. ${what} ${tips}`, 20));
     else { // the next exercise is explained while you rest
-      const base = before.core && b.id === 'core' ? restCore : rest, text = `Rest. ${what} ${tips}`, secs = Math.ceil(Math.max(base, talk(text) + 16));
+      const base = before.light && b.light ? restCore : rest, text = `Rest. ${what} ${tips}`, secs = Math.ceil(Math.max(base, talk(text) + 16));
       out.push({ ...pause, secs, cues: [{ t: 0.4, say: text, best: true }, { t: secs - 10, say: 'Ten seconds.' }, ...into(secs)] });
     }
-    out.push(...bout(p, step, n, pace, { key, i, n })); before = { set: { key, i, n }, core: b.id === 'core' };
+    out.push(...bout(p, step, n, pace, { key, i, n })); before = { set: { key, i, n }, light: b.light };
   }
+  if (m) return out;
   const cool = COOLDOWN.flatMap(id => easeIn(STRETCHES.find(x => x.id === id), 30, 'cool'));
   cool[0] = { ...cool[0], after: before.set, secs: cool[0].secs + 6, cues: [{ t: 0.4, say: `That’s all the strength work. Now cool down. ${cool[0].cues[0].say}`, best: true }, ...into(cool[0].secs + 6)] };
   return [...out, ...cool];
 }
 /** A mini session: a few things in a row, with no logging and no long rests. Strength moves use the step below your own, as you aren't warm. */
-export function miniScript(mini, log, { pace = 1 } = {}) {
-  return mini.parts.flatMap(([kind, id, secs]) => {
+export function miniScript(mini, log, { pace = 1, away = false } = {}) {
+  return mini.parts.flatMap(([kind, name, secs]) => {
+    const id = kind === 'ladder' && away ? awayKey(log, name) : name;
     if (kind === 'warm') return loosen(WARMUP.find(w => w.id === id), pace);
     if (kind === 'stretch') return easeIn(STRETCHES.find(x => x.id === id), secs ?? 30, 'mini', true);
-    const at = current(log, id).i, step = LADDERS[id].steps[Math.max(0, at - 1)], band = step.band, n = step.hold ? 15 : rangeOf(id, step)[0], p = { id: `mini/${id}`, fig: step.id, name: step.n, sec: 'mini' };
+    const at = current(log, id).i, easier = LADDERS[id].steps.slice(0, Math.max(1, at)).filter(x => !away || !x.home), step = easier.at(-1) ?? LADDERS[id].steps[at], band = step.band, n = step.hold ? 15 : rangeOf(id, step)[0], p = { id: `mini/${id}`, fig: step.id, name: step.n, sec: 'mini' };
     return [ready({ ...p, id: `${p.id}/r`, line: 'Get ready' }, `${step.n}. ${dose(step, n, band)}. ${step.c.join(' ')}`, 12), ...bout(p, step, n, pace, { mini: id, n })];
   });
 }

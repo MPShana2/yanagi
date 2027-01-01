@@ -98,15 +98,32 @@ test('the trainer has a sound body in every exercise, on both sides and at both 
     let top = 0; for (const c of corners) top = Math.max(top, c); assert.ok(top < points.length / 10, `${id} uses a missing point`);
   }
 });
-const fresh = (l, n) => Object.fromEntries(p.LADDER_KEYS.map(k => { const { step, band } = c.current(l, k); return [k, { s: step.id, ...(band && { b: band }), r: Array(n).fill(null), t: c.targets(l, k, n) }]; }));
+const fresh = (l, n, keys = p.LADDER_KEYS) => Object.fromEntries(keys.map(k => { const { step, band } = c.current(l, k); return [k, { s: step.id, ...(band && { b: band }), r: Array(n).fill(null), t: c.targets(l, k, n) }]; }));
 test('the instructor covers every set once, and finishes talking before the count', () => {
   const top = Object.fromEntries(p.LADDER_KEYS.map(k => [k, { s: p.LADDERS[k].steps.at(-1).id, u: 1 }]));
   for (const steps of [{}, top]) for (const n of [1, 2, 3]) for (const rest of [45, 90]) {
-    const l = log([], steps), parts = workoutScript(fresh(l, n), { rest, restCore: 45 }), sets = parts.filter(q => q.set).map(q => `${q.set.key}/${q.set.i}`);
+    const l = log([], steps), parts = workoutScript({ ex: fresh(l, n) }, { rest, restCore: 45 }), sets = parts.filter(q => q.set).map(q => `${q.set.key}/${q.set.i}`);
     assert.equal(sets.length, n * 9); assert.equal(new Set(sets).size, n * 9); assert.equal(new Set(parts.map(q => q.id)).size, parts.length, 'ids are unique');
     for (const q of parts) { assert.ok(MOVES[q.fig], q.fig); for (let i = 1; i < q.cues.length; i++) assert.ok(q.cues[i].t >= q.cues[i - 1].t, `${q.id} cues in order`); assert.ok(q.cues.every(x => x.t < q.secs && !/undefined|NaN/.test(x.say)), q.id);
       if (q.kind !== 'work') { const count = q.cues.find(x => x.say === '3'); assert.ok(q.cues[0].t + talk(q.cues[0].say) <= count.t, `${q.id} talks over the count`); } else if (q.pace) assert.equal(q.cues.length, q.reps + 1); }
   }
+});
+test('away from home, nothing needs the bar or rings, and steps that travel are kept', () => {
+  const top = Object.fromEntries(p.ALL_KEYS.map(k => [k, { s: p.LADDERS[k].steps.at(-1).id, u: 1 }]));
+  for (const steps of [{}, top, ...[1, 2, 3, 4].map(i => Object.fromEntries(p.LADDER_KEYS.map(k => [k, { s: p.LADDERS[k].steps[Math.min(i, p.LADDERS[k].steps.length - 1)].id, u: 1 }])))]) {
+    const l = log([], steps), keys = p.LADDER_KEYS.map(k => c.awayKey(l, k)), ex = fresh(l, 3, keys); assert.equal(new Set(keys).size, 9);
+    for (const k of keys) { const { step } = c.current(l, k), rings = m => (m.props ?? []).some(q => q.rings || q.bar || q.post && k !== 'core2'); assert.ok(!step.home && !p.LADDERS[k].home && !rings(MOVES[step.id]), step.id); assert.ok(!/\bring|\bbar\b/i.test(step.c.join(' ').replace('chair or low rack bar', 'chair')), step.id); }
+    assert.deepEqual(p.blocksOf({ ex }).flatMap(b => b.keys), keys);
+    const parts = workoutScript({ ex }); assert.equal(parts.filter(q => q.set).length, 27); for (const q of parts) assert.ok(!['w-arch', 'w-sup'].includes(q.fig));
+    for (const m of p.MINIS.filter(x => !x.home)) for (const q of miniScript(m, l, { away: true })) assert.ok(!(MOVES[q.fig].props ?? []).some(x => x.rings || x.bar), `${m.id} ${q.fig}`);
+  }
+  assert.equal(c.awayKey(log(), 'pull'), 'b-pull'); assert.equal(c.awayKey(log(), 'push'), 'push'); assert.equal(c.awayKey(log([], { squat: { s: 'squat', u: 1 } }), 'squat'), 'squat');
+  const a = { from: '2027-01-10', to: '2027-01-17' }; assert.deepEqual(['2027-01-09', '2027-01-10', '2027-01-17', '2027-01-18'].map(d => c.isAway(a, d)), [false, true, true, false]); assert.equal(c.isAway(null, '2027-01-10'), false);
+});
+test('extra sessions run on their own, move up by band, and do not count as strength', () => {
+  for (const x of p.EXTRAS) for (const n of [2, 3]) { const ex = fresh(log(), n, x.keys), parts = workoutScript({ ex, m: x.id }, { rest: 90, restCore: 60 }), mins = length(parts) / 60; assert.equal(parts.filter(q => q.set).length, n * x.keys.length); assert.ok(!parts.some(q => q.sec === 'cool')); assert.ok(mins > 5 && mins < 25, `${x.id} takes ${mins}`); assert.deepEqual(p.sectionsOf({ ex, m: x.id }).map(s => s.id), ['warm', 'extra', 'end']); }
+  assert.deepEqual(c.advice(log(), { 'x-curl': { s: 'xcurl', b: [20], r: [15, 15, 15] } }).up[0].to, { s: 'xcurl', b: [30] }); assert.deepEqual(c.advice(log(), { 'b-pull': { s: 'pulldown', b: [50, 10], r: [12, 12, 12] } }).up[0].to, { s: 'pulldown1', b: [30] });
+  const l = log([{ d: '2027-01-04', k: 'extra', m: 'arms', t1: 60000, ex: { 'x-curl': { s: 'xcurl', b: [20], r: [10, 11] } } }]), m = c.lookBack(l, '2027-01'); assert.deepEqual([m.strength, m.extra, m.sets], [0, 1, 2]); assert.equal(c.allBests(l)[0].n, 11);
 });
 test('minis are short and never use a harder step than yours', () => {
   const l = log([], { pull: { s: 'pullup', u: 1 }, push: { s: 'pushup', u: 1 } });
@@ -141,8 +158,8 @@ test('every voice has a recording of every line, and they fit in the time there 
     const b = readFileSync(new URL(f, dir)), n = b.readUInt32LE(0), index = JSON.parse(b.subarray(4, 4 + n)).lines, data = b.subarray(4 + n);
     for (const t of lines) { assert.ok(index[t], `${f} is missing “${t}”`); const [at, size] = index[t]; assert.equal(data.toString('latin1', at, at + 4), 'OggS'); assert.ok(at + size <= data.length); }
     const secs = text => sentences(text).reduce((x, s) => x + index[s][2] / 1000 + 0.18, 0);
-    for (let level = 0; level < 7; level++) for (const sets of [1, 3]) { const steps = Object.fromEntries(p.LADDER_KEYS.map(k => [k, { s: p.LADDERS[k].steps[Math.min(level, p.LADDERS[k].steps.length - 1)].id, u: 1 }])), l = log([], steps);
-      for (const q of [...workoutScript(fresh(l, sets), { rest: 45, restCore: 45 }), ...p.MINIS.flatMap(m => miniScript(m, l))]) { const first = q.cues[0], next = q.cues[1]; if (q.kind !== 'work' && next) assert.ok(first.t + (q.kind === 'rest' ? index['New best'][2] / 1000 : 0) + secs(first.say) <= next.t, `${f} ${q.id}: “${first.say}” runs ${(first.t + secs(first.say) - next.t).toFixed(1)} s over`); if (q.pace) for (const c of q.cues.slice(0, -2)) assert.ok(secs(c.say) < q.pace + 0.2, `${f} ${c.say}`); } }
+    for (let level = 0; level < 7; level++) for (const sets of [1, 3]) { const steps = Object.fromEntries(p.ALL_KEYS.map(k => [k, { s: p.LADDERS[k].steps[Math.min(level, p.LADDERS[k].steps.length - 1)].id, u: 1 }])), l = log([], steps);
+      for (const q of [...workoutScript({ ex: fresh(l, sets) }, { rest: 45, restCore: 45 }), ...workoutScript({ ex: fresh(l, sets, p.LADDER_KEYS.map(k => c.awayKey(l, k))) }, { rest: 45, restCore: 45 }), ...p.EXTRAS.flatMap(x => workoutScript({ ex: fresh(l, sets, x.keys), m: x.id }, { rest: 45, restCore: 45 })), ...p.MINIS.flatMap(m => [...miniScript(m, l), ...miniScript(m, l, { away: true })])]) { const first = q.cues[0], next = q.cues[1]; if (q.kind !== 'work' && next) assert.ok(first.t + (q.kind === 'rest' ? index['New best'][2] / 1000 : 0) + secs(first.say) <= next.t, `${f} ${q.id}: “${first.say}” runs ${(first.t + secs(first.say) - next.t).toFixed(1)} s over`); if (q.pace) for (const c of q.cues.slice(0, -2)) assert.ok(secs(c.say) < q.pace + 0.2, `${f} ${c.say}`); } }
     for (const s of p.STRETCHES) assert.ok(secs(`${s.n}. ${s.c.join(' ')} First side.`) < Math.max(12, Math.ceil(talk(`${s.n}. ${s.c.join(' ')}`) + 1)) + 0.5, `${f} ${s.id}`);
   }
 });

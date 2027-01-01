@@ -4,6 +4,8 @@
     # put kokoro-v1.0.onnx and voices-v1.0.bin in a folder (links are on the kokoro-onnx page on PyPI)
     /tmp/tts/bin/python tools/record.py <folder> heart emma michael
 
+Lines that already have a recording are kept. Add --all to record everything again.
+
 A pack is a 4-byte length, a JSON index {"lines": {sentence: [offset, bytes, milliseconds]}}, then the clips as Ogg Opus.
 Raise PACK in js/voice.js afterwards so devices fetch the new recordings.
 """
@@ -58,12 +60,19 @@ def record(job):
     if a is None: a, sr = say(words + ('!' if text in BRIGHT else '.'))
     a = tidy(trim(a, sr, text), sr); return text, opus(a, sr), round(len(a) / sr * 1000), clean
 
-def main(folder, names):
+def packed(name):
+    """The clips already recorded, so only new lines need doing."""
+    f = HERE.parent / 'voice' / f'{name}.bin'
+    if not f.exists(): return {}
+    b = f.read_bytes(); n = struct.unpack('<I', b[:4])[0]; return {t: (b[4 + n + at:4 + n + at + size], ms) for t, (at, size, ms) in json.loads(b[4:4 + n])['lines'].items()}
+
+def main(folder, names, redo=False):
     lines = json.loads(subprocess.run(['node', HERE / 'lines.mjs'], stdout=subprocess.PIPE, check=True).stdout); (HERE.parent / 'voice').mkdir(exist_ok=True)
     with multiprocessing.Pool(4, start, [folder]) as pool:
         for name in names:
-            index, data, rough = {}, b'', []
-            for text, clip, ms, clean in pool.imap(record, [(name, t) for t in lines], 4): index[text] = [len(data), len(clip), ms]; data += clip; rough += [] if clean else [text]
+            index, data, rough, had = {}, b'', [], {} if redo else packed(name)
+            new = pool.imap(record, [(name, t) for t in lines if t not in had], 4)
+            for text, clip, ms, clean in ((t, *had[t], True) if t in had else next(new) for t in lines): index[text] = [len(data), len(clip), ms]; data += clip; rough += [] if clean else [text]
             head = json.dumps({'lines': index}, ensure_ascii=False, separators=(',', ':')).encode(); (HERE.parent / 'voice' / f'{name}.bin').write_bytes(struct.pack('<I', len(head)) + head + data)
             print(name, len(index), 'lines', round(sum(x[2] for x in index.values()) / 60000, 1), 'min', round(len(data) / 1e6, 2), 'MB', f'no clean pause: {rough}' if rough else '', flush=True)
-if __name__ == '__main__': main(sys.argv[1], sys.argv[2:])
+if __name__ == '__main__': main(sys.argv[1], [a for a in sys.argv[2:] if a != '--all'], '--all' in sys.argv)

@@ -28,7 +28,9 @@ Three full-body strength days and two stretch days a week. You can move the days
 
 ## Instructor and extras
 
-- **Spoken instructor:** runs a whole workout by voice, from warm-up to cool-down. It explains each exercise, counts reps and rests, and logs each set as done. Stop a set early, or correct the number during the rest, if you did fewer. The voice is a set of recordings made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open-source AI voice (Apache 2.0). Each voice downloads once, about 2.5 MB, and then works offline. You can also pick one of the device's own voices in **Settings**.
+- **Spoken instructor:** runs a whole workout by voice, from warm-up to cool-down. It explains each exercise, counts reps and rests, and logs each set as done. Stop a set early, or correct the number during the rest, if you did fewer. The voice is a set of recordings made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open-source AI voice (Apache 2.0). Each voice downloads once, about 3.5 MB, and then works offline. You can also pick one of the device's own voices in **Settings**.
+- **Bands only:** set your holiday dates and strength days switch to a version that needs no bar or rings. Steps that travel well are kept, and the rest swap to a stand-in with its own progress (`away` in `js/plan.js`).
+- **Extra sessions:** shoulders, upper arms, hips and calves, and waist, for areas the main plan only touches in passing. They don't count as strength sessions.
 - **Mini sessions:** one to four minutes, any time of day. They're logged but never change your targets.
 - **How hard was it:** easy raises every set next time, very hard keeps the targets where they are.
 - **Personal bests, a monthly look back, and optional challenges** are worked out from your log.
@@ -44,7 +46,7 @@ Three full-body strength days and two stretch days a week. You can move the days
 
 `js/script.js` writes what the instructor does and says, `js/runner.js` plays it, and `js/voice.js` speaks it.
 
-The recordings in `voice/` hold one clip per sentence. If you change anything the instructor says, including exercise names and cues in `js/plan.js`, run `tools/record.py` again and raise `PACK` in `js/voice.js`. The tests fail if a line has no recording.
+The recordings in `voice/` hold one clip per sentence. If you change anything the instructor says, including exercise names and cues in `js/plan.js`, run `tools/record.py` again and raise `PACK` in `js/voice.js`. It only records lines that are new. The tests fail if a line has no recording.
 
 Plain HTML, CSS and JavaScript with no build step.
 

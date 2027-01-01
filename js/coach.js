@@ -1,11 +1,15 @@
 // Works out what to do next from what has been logged. Pure functions, covered by the tests.
-import { LADDERS, LADDER_KEYS, rangeOf, stepIndex, nextBand, SETS, CHECKS } from './plan.js';
+import { LADDERS, LADDER_KEYS, ALL_KEYS, rangeOf, stepIndex, nextBand, SETS, CHECKS } from './plan.js';
 
 /** Where you are on a ladder: {step, i, band}. Everyone starts on the first step. */
 export function current(log, key) {
   const at = log.steps[key], i = at ? stepIndex(key, at.s) : 0, step = LADDERS[key].steps[i];
   return { i, step, band: step.band ? at?.b ?? step.band : null };
 }
+/** The ladder to train away from the bar and rings: the same one if it needs neither, otherwise its stand-in. */
+export const awayKey = (log, key) => { const l = LADDERS[key]; return l.away && (l.home || current(log, key).step.home) ? l.away : key; };
+/** Whether a day falls inside the holiday dates, {from, to}. */
+export const isAway = (away, day) => !!away && day >= away.from && day <= away.to;
 export const live = log => Object.entries(log.sessions).filter(([, s]) => !s.x).map(([id, s]) => ({ id, ...s })).sort((a, b) => b.d.localeCompare(a.d) || b.t0 - a.t0);
 
 const sameBand = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -40,7 +44,7 @@ export const mastered = (key, step, reps) => reps.length >= SETS && reps.every(n
 /** After a session: which ladders are ready to move, and which look too hard. */
 export function advice(log, ex) {
   const up = [], down = [];
-  for (const key of LADDER_KEYS) {
+  for (const key of ALL_KEYS) {
     const e = ex[key]; if (!e) continue;
     const i = stepIndex(key, e.s), step = LADDERS[key].steps[i], reps = e.r.filter(n => n != null);
     if (!reps.length) continue;
@@ -68,7 +72,7 @@ export function bestSet(log, key, stepId, band) {
 /** Sets in this session that beat every earlier one. A first go doesn't count as a best. */
 export const newBests = (log, ex) => Object.entries(ex).flatMap(([key, e]) => { const n = Math.max(0, ...e.r.map(x => x ?? 0)), was = bestSet(log, key, e.s, e.b); return was && n > was.n ? [{ key, s: e.s, b: e.b, n, was: was.n }] : []; });
 /** Your best set at the hardest step you've trained on each ladder. */
-export const allBests = log => LADDER_KEYS.flatMap(key => { const done = live(log).filter(s => s.ex?.[key]?.r.some(n => n > 0)).map(s => s.ex[key]); if (!done.length) return [];
+export const allBests = log => ALL_KEYS.flatMap(key => { const done = live(log).filter(s => s.ex?.[key]?.r.some(n => n > 0)).map(s => s.ex[key]); if (!done.length) return [];
   const high = Math.max(...done.map(e => stepIndex(key, e.s))), top = done.filter(e => stepIndex(key, e.s) === high).sort((a, b) => load(b.b) - load(a.b))[0]; return [{ key, s: top.s, b: top.b, ...bestSet(log, key, top.s, top.b ?? null) }]; });
 const load = b => (b ?? []).reduce((x, y) => x + y, 0);
 
@@ -76,14 +80,14 @@ const load = b => (b ?? []).reduce((x, y) => x + y, 0);
 /** month is 'YYYY-MM'. */
 export function lookBack(log, month) {
   const all = live(log).reverse(), here = all.filter(s => s.d.startsWith(month)), before = all.filter(s => s.d < month), of = k => here.filter(s => s.k === k).length;
-  const climbs = LADDER_KEYS.flatMap(key => { const mine = here.filter(s => s.ex?.[key]); if (!mine.length) return []; const from = before.filter(s => s.ex?.[key]).at(-1) ?? mine[0], at = log.steps[key], a = stepIndex(key, from.ex[key].s), last = mine.at(-1).ex[key];
+  const climbs = ALL_KEYS.flatMap(key => { const mine = here.filter(s => s.ex?.[key]); if (!mine.length) return []; const from = before.filter(s => s.ex?.[key]).at(-1) ?? mine[0], at = log.steps[key], a = stepIndex(key, from.ex[key].s), last = mine.at(-1).ex[key];
     const moved = at && iso(new Date(at.u)).startsWith(month) ? stepIndex(key, at.s) : -1, b = Math.max(stepIndex(key, last.s), moved); return b > a ? [{ key, from: a, to: b }] : []; });
   const seen = new Map(), bests = new Map();
   for (const s of all.filter(x => x.d < month || x.d.startsWith(month))) for (const [key, e] of Object.entries(s.ex ?? {})) { const id = JSON.stringify([key, e.s, e.b ?? null]), n = Math.max(0, ...e.r.map(x => x ?? 0)), was = seen.get(id);
     if (was && n > was && s.d.startsWith(month)) bests.set(id, { key, s: e.s, b: e.b, n, was: bests.get(id)?.was ?? was }); if (n) seen.set(id, Math.max(n, was ?? 0)); }
   const read = Object.values(log.checks).filter(c => !c.x).sort((a, b) => a.d.localeCompare(b.d) || a.u - b.u), flex = CHECKS.flatMap(c => { const has = read.filter(r => r.v[c.id] != null), now = has.filter(r => r.d.startsWith(month)), last = now.at(-1); if (!last) return [];
     const old = has.filter(r => r.d < month).at(-1) ?? (now.length > 1 ? now[0] : null); return [{ id: c.id, now: last.v[c.id], gain: old ? Math.round((last.v[c.id] - old.v[c.id]) * 10) / 10 * (c.up ? 1 : -1) : null }]; });
-  return { strength: of('strength'), stretch: of('stretch'), mini: of('mini'), days: new Set(here.map(s => s.d)).size, minutes: Math.round(here.reduce((n, s) => n + Math.max(0, Math.min(10.8e6, s.t1 - s.t0)), 0) / 60000), sets: here.reduce((n, s) => n + Object.values(s.ex ?? {}).reduce((m, e) => m + e.r.filter(r => r > 0).length, 0), 0), climbs, bests: [...bests.values()], flex };
+  return { strength: of('strength'), stretch: of('stretch'), mini: of('mini'), extra: of('extra'), days: new Set(here.map(s => s.d)).size, minutes: Math.round(here.reduce((n, s) => n + Math.max(0, Math.min(10.8e6, s.t1 - s.t0)), 0) / 60000), sets: here.reduce((n, s) => n + Object.values(s.ex ?? {}).reduce((m, e) => m + e.r.filter(r => r > 0).length, 0), 0), climbs, bests: [...bests.values()], flex };
 }
 
 /* ---------- challenges ---------- */

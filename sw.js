@@ -3,9 +3,9 @@
 //
 // The copy lives in a database of its own rather than the browser's Cache storage. Every app hosted under the same
 // github.io address shares one Cache storage, and some of them empty all of it when they update.
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'vendor/qrcode.js', 'fonts/archivo.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['app', 'body', 'calendar', 'chart', 'coach', 'figure', 'merge', 'moves', 'plan', 'runner', 'script', 'store', 'sync', 'timer', 'trainer', 'ui', 'voice'].map(f => `js/${f}.js`), ...['guided', 'habits', 'log', 'more', 'plan', 'settings', 'stretch', 'today', 'workout'].map(f => `js/views/${f}.js`)];
+  ...['app', 'body', 'calendar', 'chart', 'coach', 'figure', 'merge', 'moves', 'plan', 'runner', 'script', 'store', 'sync', 'timer', 'trainer', 'ui', 'voice'].map(f => `js/${f}.js`), ...['bands', 'guided', 'habits', 'log', 'more', 'plan', 'settings', 'stretch', 'today', 'workout'].map(f => `js/views/${f}.js`)];
 
 let filesDb;
 const files = () => filesDb ??= new Promise((resolve, reject) => {

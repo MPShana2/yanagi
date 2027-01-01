@@ -2,7 +2,7 @@
 //
 // A log is {sessions: {id: record}, steps: {ladder: {s: step, b: bands, u}}, checks: {id: record}, habits: {id: {n: name, cue, t: added}}, ticks: {"day/habit": record}, goals: {id: {c: challenge, d: start day}}, settings: {values, u}}.
 // Every record carries `u`, the time it last changed. The newest change wins. A deleted record stays behind as {x: 1, u}.
-export const VERSION = 3; // 2 added habits, 3 added mini sessions, effort and challenges
+export const VERSION = 4; // 2 added habits, 3 added mini sessions, effort and challenges, 4 added band and extra sessions
 export const emptyLog = () => ({ sessions: {}, steps: {}, checks: {}, habits: {}, ticks: {}, goals: {}, settings: { values: {}, u: 0 } });
 
 const sorted = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : Array.isArray(v) ? v.map(sorted) : v);
