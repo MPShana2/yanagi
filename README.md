@@ -10,7 +10,7 @@ This repo only holds the app. Your workouts, notes and measurements are never st
 
 **2. Connect your log on the PC.** Open that address in Chrome or Edge, go to **Settings > Sync**, and follow the two steps there. You need the private repo `yanagi-log` and a token that can only reach that repo, with **Contents: Read and write**.
 
-**3. Add your phone.** On the PC choose **Settings > Sync > Add another device** and scan the code with the phone's camera. Then use Chrome's menu, **Add to Home screen > Install**. The code contains your token, so don't share it.
+**3. Add your phone.** On the PC choose **Settings > Sync > Connect another device** and scan the code with the phone's camera. Then use Chrome's menu, **Add to Home screen > Install**. The code contains your token, so don't share it.
 
 ## The plan
 

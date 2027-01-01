@@ -33,7 +33,7 @@ async function join(code) {
   if (!gh) { toast('That setup link is incomplete. Make a new one on your other device.'); return; }
   const ok = await dialog('Connect this device?', h('p', `Your training log will sync with the private repo ${gh.owner}/${gh.repo}.`), [['', 'Cancel', '.plain'], ['ok', 'Connect']]);
   if (ok !== 'ok') return;
-  try { await sync.testConnection(gh); await store.setGh(gh); await sync.syncNow(); toast('Connected.'); } catch (e) { toast(e.message, { ms: 8000 }); }
+  try { await sync.testConnection(gh); await store.setGh(gh); await sync.syncNow(); toast(sync.status.kind === 'ok' ? 'Connected. Your log is on this device now.' : sync.status.message, { ms: 6000 }); } catch (e) { toast(e.message, { ms: 8000 }); }
 }
 
 async function render() {

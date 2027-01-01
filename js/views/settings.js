@@ -25,6 +25,17 @@ function connectForm() {
   h('ol.numbered', h('li', link('https://github.com/new?name=yanagi-log&visibility=private', 'Create a private repo'), ' if you haven’t yet. Keep it set to Private.'), h('li', link('https://github.com/settings/personal-access-tokens/new?name=Yanagi&description=Training+log+sync&expires_in=366&contents=write', 'Create a token'), '. Choose “Only select repositories”, pick that repo, and check that “Contents” says read and write.')),
   h('label.field', 'Repo', repo), h('label.field', 'Token', token), err, h('div.actions', button));
 }
+/** For a second device: the QR code from the first one, or its link pasted here. */
+function joinBox() {
+  const code = h('input', { type: 'text', name: 'code', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }), err = h('p.error', { role: 'alert' });
+  return h('form.stack', { onsubmit: e => {
+    e.preventDefault();
+    if (!sync.readCode(code.value)) { err.textContent = 'That isn’t a complete setup link. Copy it again on your other device.'; return; }
+    code.blur(); location.hash = `#/join/${code.value.trim().replace(/^.*#\/join\//, '')}`;
+  } },
+  h('p', 'On the device that’s already connected, open Settings and choose “Connect another device”. Scan the QR code with this phone’s camera, or copy the link and paste it here.'),
+  h('label.field', 'Setup link', code), err, h('div.actions', h('button', { type: 'submit' }, 'Connect with link')));
+}
 async function addDevice() {
   const url = `${location.href.split('#')[0]}#/join/${sync.makeCode()}`, art = h('div.qr');
   try {
@@ -32,14 +43,14 @@ async function addDevice() {
     const qr = globalThis.qrcode(0, 'L'); qr.addData(url); qr.make();
     const img = h('img', { alt: 'Setup code', src: qr.createDataURL(5, 20) }); art.append(img);
   } catch { /* the link still works */ }
-  const done = await dialog('Add another device', h('div.stack', h('p', 'Scan this with the phone’s camera and open the link in Chrome. It contains your GitHub token, so don’t share it or a picture of it.'), art), [['copy', 'Copy the link instead', '.plain'], ['', 'Done']]);
+  const done = await dialog('Connect another device', h('div.stack', h('p', 'Scan this with the phone’s camera and open the link in Chrome. It contains your GitHub token, so don’t share it or a picture of it.'), art), [['copy', 'Copy the link instead', '.plain'], ['', 'Done']]);
   if (done === 'copy') { try { await navigator.clipboard.writeText(url); toast('Link copied. Treat it like a password.'); } catch { toast('Copying was blocked by the browser.'); } }
 }
 function syncBox() {
   const line = h('p', { role: 'status' });
   const show = () => { const s = sync.status; line.textContent = s.kind === 'busy' ? 'Syncing…' : s.kind === 'ok' ? `Synced at ${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : s.message || 'Not synced yet.'; };
   show(); const off = sync.onStatus(() => (line.isConnected ? show() : off()));
-  return h('div.stack', h('p', 'Connected to ', link(`https://github.com/${state.gh.owner}/${state.gh.repo}`, `${state.gh.owner}/${state.gh.repo}`), '.'), line, h('div.actions', h('button', { type: 'button', onclick: () => sync.syncNow() }, 'Sync now'), h('button.plain', { type: 'button', onclick: addDevice }, 'Add another device'),
+  return h('div.stack', h('p', 'Connected to ', link(`https://github.com/${state.gh.owner}/${state.gh.repo}`, `${state.gh.owner}/${state.gh.repo}`), '.'), line, h('div.actions', h('button', { type: 'button', onclick: () => sync.syncNow() }, 'Sync now'), h('button.plain', { type: 'button', onclick: addDevice }, 'Connect another device'),
     h('button.link', { type: 'button', onclick: async () => { if (await dialog('Disconnect this device?', h('p', 'Your log stays here and in the repo, but they stop syncing.'), [['', 'Cancel', '.plain'], ['ok', 'Disconnect', '.danger']]) === 'ok') { await store.setGh(null); sync.syncNow(); redraw(); } } }, 'Disconnect')));
 }
 export function settingsView(install) {
@@ -48,7 +59,7 @@ export function settingsView(install) {
   const restore = async e => { const f = e.target.files[0]; if (!f) return; try { await store.absorb(decode(await f.text()), 'restored'); e.target.blur(); toast('Backup merged into your log.'); } catch (x) { toast(x.message); } e.target.value = ''; };
   return h('main.page', h('h1', { tabindex: '-1' }, 'Settings'),
     install && h('section.card', h('h2', 'Install the app'), h('p', 'Opens in its own window and works without a connection.'), h('div.actions', h('button', { type: 'button', onclick: install }, 'Install'))),
-    h('section.card', h('h2', 'Sync'), state.gh ? syncBox() : connectForm()),
+    h('section.card', h('h2', 'Sync'), state.gh ? syncBox() : [h('details', h('summary', 'Yanagi is already set up on another device'), joinBox()), h('details', { open: !matchMedia('(pointer: coarse)').matches }, h('summary', 'This is my first device'), connectForm())]),
     h('section.card', h('h2', 'Workouts'), h('div.fields', rest('rest', 'Rest in pairs'), rest('restCore', 'Rest in core')), local('sound', 'Beep when a timer ends'), local('buzz', 'Vibrate when a timer ends')),
     h('section.card', h('h2', 'Look'), h('label.field', 'Theme', h('select', { name: 'theme', onchange: e => store.setLocal('theme', e.target.value) }, [['auto', 'Same as device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('option', { value: v, selected: state.local.theme === v }, t))))),
     h('section.card', h('h2', 'Backup'), h('div.actions', h('button.plain', { type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([encode(state.log)], { type: 'application/json' })), download: `yanagi-${iso(new Date())}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } }, 'Download a backup'), h('label.button.plain', 'Restore a backup', h('input.hidden', { type: 'file', accept: '.json,application/json', onchange: restore })),
