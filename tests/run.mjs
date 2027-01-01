@@ -6,6 +6,8 @@ import { calendar } from '../js/calendar.js';
 import { MOVES } from '../js/moves.js';
 import { jointsAt } from '../js/body.js';
 import * as p from '../js/plan.js';
+import { scene, clockwork } from '../js/figure.js';
+import { shapeOf } from '../js/trainer.js';
 
 const log = (sessions = [], steps = {}) => ({ ...emptyLog(), steps, sessions: Object.fromEntries(sessions.map((s, i) => [`a${i}`, { k: 'strength', t0: i, u: i + 1, ...s }])) });
 
@@ -82,5 +84,12 @@ test('every exercise, warm-up and stretch has a figure that reaches what it hold
   for (const { id } of [...Object.values(p.LADDERS).flatMap(l => l.steps), ...p.WARMUP, ...p.STRETCHES]) {
     const m = MOVES[id]; assert.ok(m, id); const list = Array.isArray(m.pose), n = list ? m.pose.length : 1, loop = list ? { pose: [...m.pose, m.pose[0]] } : m;
     for (let u = 0; u <= n; u += 0.05) { const j = jointsAt(loop, Math.min(u, n)); assert.ok(j.miss < 1.5, `${id} misses by ${j.miss} at ${u}`); for (const k of ['elbow', 'hand', 'knee', 'foot', 'toe']) for (const s of ['r', 'l']) assert.ok(j[k][s][1] > -1, `${id} ${k} under the floor at ${u}`); }
+  }
+});
+test('the trainer has a sound body in every exercise, on both sides and at both sizes', () => {
+  for (const [id, m] of Object.entries(MOVES)) for (const flip of [false, true]) for (const small of [false, true]) for (const secs of [0, 1.3, 2.9]) {
+    const { shapes, j } = scene(m, clockwork(m, secs).u, flip), { points, corners } = shapeOf(m, shapes, j, secs, small);
+    assert.ok(points.length > 50000 && points.length < 400000, `${id} has ${points.length / 10} points`); assert.ok(points.every(Number.isFinite), `${id} has a broken point`);
+    let top = 0; for (const c of corners) top = Math.max(top, c); assert.ok(top < points.length / 10, `${id} uses a missing point`);
   }
 });

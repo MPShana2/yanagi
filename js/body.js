@@ -17,7 +17,7 @@ function swing(a, b, u) { const la = len(a), lb = len(b), x = unit(a), y = unit(
 const limb = (root, end, a, b, pole) => {
   const v = sub(end, root), d0 = len(v), d = Math.max(Math.abs(a - b) + .5, Math.min(a + b - .05, d0)), dir = unit(v), along = (a * a - b * b + d * d) / (2 * d), out = Math.sqrt(Math.max(0, a * a - along * along));
   const side = unit(sub(pole, dir.map(n => n * dot(pole, dir))));
-  return { mid: add(add(root, dir, along), side, out), end: add(root, dir, d), miss: Math.max(0, d0 - d) };
+  return { mid: add(add(root, dir, along), side, out), side, end: add(root, dir, d), miss: Math.max(0, d0 - d) };
 };
 
 /**
@@ -41,14 +41,14 @@ function roots(q) {
   const lo = [Math.sin(q.t * R), Math.cos(q.t * R), 0], hi = [Math.sin((q.t + q.b) * R), Math.cos((q.t + q.b) * R), 0], hd = [Math.sin((q.t + q.b + q.n) * R), Math.cos((q.t + q.b + q.n) * R), 0], Y = v => spinY(v, q.yaw);
   const waist = add(q.p, Y(lo), SIZE.spine), up = Y(hi), neck = add(waist, up, SIZE.spine), right = spin(Y([0, 0, 1]), up, q.tw), hipR = Y([0, 0, 1]);
   const S = k => add(add(neck, up, q.s - 3), right, k * SIZE.shoulder), H = k => add(q.p, hipR, k * SIZE.hip);
-  return { pelvis: q.p, waist, neck, up, right, front: spin(Y([Math.cos((q.t + q.b) * R), -Math.sin((q.t + q.b) * R), 0]), up, q.tw), head: add(neck, Y(hd), 19), face: Y([Math.cos((q.t + q.b + q.n) * R), -Math.sin((q.t + q.b + q.n) * R), 0]), sh: { r: S(1), l: S(-1) }, hip: { r: H(1), l: H(-1) } };
+  return { hipRight: hipR, hipFront: Y([Math.cos(q.t * R), -Math.sin(q.t * R), 0]), low: Y(lo), pelvis: q.p, waist, neck, up, right, front: spin(Y([Math.cos((q.t + q.b) * R), -Math.sin((q.t + q.b) * R), 0]), up, q.tw), head: add(neck, Y(hd), 19), face: Y([Math.cos((q.t + q.b + q.n) * R), -Math.sin((q.t + q.b + q.n) * R), 0]), sh: { r: S(1), l: S(-1) }, hip: { r: H(1), l: H(-1) } };
 }
 function solve(q) {
   const j = roots(q); j.miss = 0;
   for (const s of ['r', 'l']) {
     const hand = q.h ? q.h[s] : add(j.sh[s], q.hr[s]), foot = q.f ? q.f[s] : add(j.hip[s], q.fr[s]);
     const a = limb(j.sh[s], hand, SIZE.arm, SIZE.fore, q.e[s]), g = limb(j.hip[s], foot, SIZE.thigh, SIZE.shin, q.k[s]);
-    (j.elbow ??= {})[s] = a.mid; (j.hand ??= {})[s] = a.end; (j.knee ??= {})[s] = g.mid; (j.foot ??= {})[s] = g.end; (j.toe ??= {})[s] = add(g.end, unit(q.toe[s]), SIZE.foot);
+    (j.elbow ??= {})[s] = a.mid; (j.elbowSide ??= {})[s] = a.side; (j.kneeSide ??= {})[s] = g.side; (j.hand ??= {})[s] = a.end; (j.knee ??= {})[s] = g.mid; (j.foot ??= {})[s] = g.end; (j.toe ??= {})[s] = add(g.end, unit(q.toe[s]), SIZE.foot);
     j.miss = Math.max(j.miss, q.h ? a.miss : 0, q.f ? g.miss : 0);
   }
   return j;

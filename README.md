@@ -40,7 +40,8 @@ Plain HTML, CSS and JavaScript with no build step.
 | File | What it does |
 |---|---|
 | `js/plan.js` | Exercises, steps, cues, stretches and the default week. Edit this to change the plan |
-| `js/moves.js`, `js/body.js`, `js/figure.js` | The moving figures: how each exercise goes, the jointed body, and the drawing |
+| `js/moves.js`, `js/body.js` | How each exercise goes, and the jointed body that follows it |
+| `js/trainer.js`, `js/figure.js` | The 3D trainer (WebGL, built from profiles, no model files), and the animation with its caption. A device without WebGL 2 gets flat figures |
 | `js/coach.js` | Targets, moving up, moving down, streaks |
 | `js/merge.js` | Combines logs from two devices |
 | `js/calendar.js` | The calendar file |

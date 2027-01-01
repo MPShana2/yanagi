@@ -1,9 +1,10 @@
 // Draws a move on a canvas, in the app's colours. Drag to look from another side.
 import { MOVES } from './moves.js';
 import { jointsAt, add, sub, unit, SIZE } from './body.js';
+import { drawTrainer, LOOKS } from './trainer.js';
 import { h, icon } from './ui.js';
 
-const R = Math.PI / 180, still = matchMedia('(prefers-reduced-motion: reduce)');
+const R = Math.PI / 180, still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce) ?? { matches: false }');
 const css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 const ease = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
 
@@ -23,7 +24,7 @@ const swap = j => { // the other side of the body
 };
 
 /** Every shape in the scene, as 3D points. */
-function scene(move, u, flip) {
+export function scene(move, u, flip) {
   const raw = joints(move, u), j = flip ? swap(raw) : raw, S = flip ? -1 : 1, out = [];
   const limb = (a, b, ra, rb, c, cloth) => out.push({ kind: 'limb', pts: [a, b], r: [ra, rb], c, cloth });
   for (const s of ['l', 'r']) {
@@ -95,15 +96,18 @@ export function figure(id, name, { flip = false, small = false } = {}) {
   const move = MOVES[id]; if (!move) return null;
   const canvas = h('canvas', { role: 'img', 'aria-label': `${name}: ${[...new Set(move.go.map(g => g[2]))].join('. ')}.` }), caption = h('figcaption', { 'aria-hidden': 'true' }), toggle = h('button.round', { type: 'button', onclick: () => { playing = !playing; before = 0; label(); wake(); } });
   const label = () => { toggle.replaceChildren(icon(playing ? 'pause' : 'play')); toggle.setAttribute('aria-label', playing ? 'Pause the animation' : 'Play the animation'); };
-  const ratio = small ? 1.15 : .74; let playing = !still.matches, secs = still.matches ? move.go[0][1] : 0, before = 0, frame = 0, seen = false, yaw = flip ? 180 - (move.view ?? 22) : move.view ?? 22, drag = null, fit = null, size = 0, colours = null, theme = '';
+  const ratio = small ? 1.15 : .74; let playing = !still.matches, secs = still.matches ? move.go[0][1] : 0, before = 0, frame = 0, drawn = 0, cost = 0, seen = false, yaw = flip ? 180 - (move.view ?? 22) : move.view ?? 22, drag = null, fit = null, size = 0, colours = null, theme = '';
   function draw() {
     const w = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)); if (!w) return;
     if (w !== size) { size = canvas.width = w; canvas.height = Math.round(w * ratio); }
     if (theme !== document.documentElement.dataset.theme) { theme = document.documentElement.dataset.theme; colours = coloursFrom(canvas); }
     fit ??= framing(move, yaw, flip, ratio);
-    const text = paint(canvas, move, secs, { yaw, flip, colours, fit }); if (caption.textContent !== text) caption.textContent = text;
+    const { u, text } = clockwork(move, secs), { shapes, j } = scene(move, u, flip), dark = theme === 'dark';
+    if (!drawTrainer(canvas, move, shapes, j, secs, { yaw, colours: LOOKS[dark ? 'dark' : 'light'], fit, dark, small })) paint(canvas, move, secs, { yaw, flip, colours, fit });
+    if (caption.textContent !== text) caption.textContent = text;
   }
-  function step(now) { frame = 0; if (!box.isConnected || !seen) { before = 0; return; } if (playing) { if (before) secs += Math.min(.1, (now - before) / 1000); before = now; } draw(); if (playing) wake(); }
+  function step(now) { frame = 0; if (!box.isConnected || !seen) { before = 0; return; } if (playing) { if (!drag && now - drawn < Math.max(small ? 48 : 30, cost * (small ? 6 : 2.5)) - 4) return wake(); if (before) secs += Math.min(.25, (now - before) / 1000); before = now; } drawn = now; const began = performance.now(); draw(); cost = cost * .8 + (performance.now() - began) * .2; // slower devices draw fewer frames
+    if (playing) wake(); }
   const wake = () => { frame ||= requestAnimationFrame(step); };
   if (!small) canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw - (e.clientX - drag.x) * .6; fit = null; wake(); });
