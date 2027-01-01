@@ -28,7 +28,7 @@ Three full-body strength days and two stretch days a week. You can move the days
 
 ## Instructor and extras
 
-- **Spoken instructor:** runs a whole workout by voice, from warm-up to cool-down. It explains each exercise, counts reps and rests, and logs each set as done. Stop a set early, or correct the number during the rest, if you did fewer. It uses the device's own voices, so nothing is sent anywhere.
+- **Spoken instructor:** runs a whole workout by voice, from warm-up to cool-down. It explains each exercise, counts reps and rests, and logs each set as done. Stop a set early, or correct the number during the rest, if you did fewer. The voice is a set of recordings made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open-source AI voice (Apache 2.0). Each voice downloads once, about 2.5 MB, and then works offline. You can also pick one of the device's own voices in **Settings**.
 - **Mini sessions:** one to four minutes, any time of day. They're logged but never change your targets.
 - **How hard was it:** easy raises every set next time, very hard keeps the targets where they are.
 - **Personal bests, a monthly look back, and optional challenges** are worked out from your log.
@@ -43,6 +43,8 @@ Three full-body strength days and two stretch days a week. You can move the days
 ## How it's built
 
 `js/script.js` writes what the instructor does and says, `js/runner.js` plays it, and `js/voice.js` speaks it.
+
+The recordings in `voice/` hold one clip per sentence. If you change anything the instructor says, including exercise names and cues in `js/plan.js`, run `tools/record.py` again and raise `PACK` in `js/voice.js`. The tests fail if a line has no recording.
 
 Plain HTML, CSS and JavaScript with no build step.
 

@@ -2,6 +2,7 @@ import * as store from './store.js';
 import { state } from './store.js';
 import * as sync from './sync.js';
 import { keepAwake } from './timer.js';
+import { loadVoice } from './voice.js';
 import { h, icon, toast, dialog } from './ui.js';
 import { todayView } from './views/today.js';
 import { workoutView } from './views/workout.js';
@@ -76,7 +77,7 @@ try {
     if (document.body.classList.contains('training') || document.querySelector('dialog') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     if (what !== 'local') render();
   });
-  await render(); sync.startSync(); registerWorker(); navigator.storage?.persist?.();
+  await render(); sync.startSync(); registerWorker(); setTimeout(() => state.local.voice && loadVoice(), 3000); navigator.storage?.persist?.();
 } catch (e) {
   screen.replaceChildren(h('main.page', h('h1', 'Yanagi couldn’t start'), h('p', `This browser didn’t let the app open its storage (${e.message}). Close other copies of the app, or leave private browsing, then reload.`)));
 }

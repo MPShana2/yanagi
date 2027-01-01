@@ -6,6 +6,13 @@ import { LADDERS, BLOCKS, WARMUP, STRETCHES, COOLDOWN, MINIS, bandName, stepInde
 import { MOVES } from './moves.js';
 import { current } from './coach.js';
 
+/* Everything the instructor says has a recording, one per sentence. After changing any words here or in plan.js, record the new lines: see tools/. */
+export const PHRASES = { best: 'New best.', over: 'That’s everything. Well done. Pick up your phone when you’re ready, and save your workout.', mini: 'Done. Nice work.', swap: 'Switch sides.', last: 'That’s all of them. Well done.', pulses: 'Ten small pulses.', more: 'Ten more pulses.', first: 'First side.', breathe: 'Breathe slowly.',
+  sample: 'Squat. Set 2 of 3. 6 reps. Push your knees out in line with your toes. 3. 2. 1. Go.' };
+export const holdFor = secs => `Hold for ${secs} seconds.`;
+/** Splits what's said into the sentences that were recorded. */
+export const sentences = text => (text.match(/[^.!?]+/g) ?? []).map(s => s.trim()).filter(Boolean);
+
 /** About how long a sentence takes to say. */
 export const talk = text => text.split(/\s+/).length / 2.4 + 1;
 /** One rep takes as long as it does in the animation, so the count and the trainer stay together. */
@@ -32,9 +39,9 @@ function counting(p, reps, pace) {
 function bout(p, step, n, pace, set) {
   const one = (side, flip) => { const q = { ...p, id: p.id + side, flip, line: side ? (flip ? 'Second side' : 'First side') : '' }; return step.hold ? holding(q, n) : counting(q, n, repSecs(step.id, pace)); };
   if (!step.side) return [{ ...one('', false), set }];
-  const change = 'Switch sides.'; return [one('/a', false), ready({ ...p, id: `${p.id}/s`, kind: 'switch', line: 'Switch sides', flip: true }, change, 7), { ...one('/b', true), set }];
+  const change = PHRASES.swap; return [one('/a', false), ready({ ...p, id: `${p.id}/s`, kind: 'switch', line: 'Switch sides', flip: true }, change, 7), { ...one('/b', true), set }];
 }
-const dose = (step, n, band) => `${step.hold ? count(n, 'second') : count(n, 'rep')}${step.side ? ' each side' : ''}${band ? `, with the ${lower(bandName(band)).replace(' + ', ' and ').toLowerCase()} tube` : ''}`;
+const dose = (step, n, band) => `${step.hold ? count(n, 'second') : count(n, 'rep')}${step.side ? ' each side' : ''}${band ? `. With the ${bandName(band).split(' + ').join(' and ').toLowerCase()} tube${band.length > 1 ? 's' : ''}` : ''}`;
 
 const loosen = (w, pace) => { const p = { id: `warm/${w.id}`, fig: w.id, name: w.n, sec: 'warm', warm: w.id, line: w.dose };
   const b = holding(p, Math.round(35 * pace), 'Go.'); if (w.id === 'w-wrist') b.cues[1].say = 'Halfway. Change direction.';
@@ -54,11 +61,11 @@ export function workoutScript(ex, { rest = 90, restCore = 60, pace = 1 } = {}) {
   let before = null;
   for (const q of sets) {
     const { b, i, key, step, n } = q, p = { id: `${b.id}/${i}/${key}`, fig: step.id, name: step.n, sec: b.id };
-    const what = `${q.first ? `${b.name}${before ? ' next' : ''}. ` : ''}${step.n}. ${total > 1 ? `Set ${i + 1} of ${total}, ` : ''}${dose(step, n, ex[key].b)}.`, tips = i === 0 ? step.c.join(' ') : step.c[i % step.c.length];
+    const what = `${q.first ? `${b.name}${before ? ' next' : ''}. ` : before ? 'Next, ' : ''}${before && !q.first ? lower(step.n) : step.n}. ${total > 1 ? `Set ${i + 1} of ${total}. ` : ''}${dose(step, n, ex[key].b)}.`, tips = i === 0 ? step.c.join(' ') : step.c[i % step.c.length];
     const pause = before && { ...p, id: `${p.id}/rest`, kind: 'rest', line: `Next: ${lower(step.n)}`, after: before.set };
     if (!before) out.push(ready({ ...p, id: `${p.id}/r`, line: 'Get ready' }, `Warm-up done. ${what} ${tips}`, 20));
     else { // the next exercise is explained while you rest
-      const base = before.core && b.id === 'core' ? restCore : rest, text = `Rest. ${q.first ? '' : 'Next, '}${what} ${tips}`, secs = Math.ceil(Math.max(base, talk(text) + 16));
+      const base = before.core && b.id === 'core' ? restCore : rest, text = `Rest. ${what} ${tips}`, secs = Math.ceil(Math.max(base, talk(text) + 16));
       out.push({ ...pause, secs, cues: [{ t: 0.4, say: text, best: true }, { t: secs - 10, say: 'Ten seconds.' }, ...into(secs)] });
     }
     out.push(...bout(p, step, n, pace, { key, i, n })); before = { set: { key, i, n }, core: b.id === 'core' };

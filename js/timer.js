@@ -3,6 +3,7 @@ import { state } from './store.js';
 let ctx = null, lock = null, wanted = false;
 /** Browsers only allow sound after a tap, so this is called from the Start buttons. */
 export function wake() { try { ctx ??= new AudioContext(); ctx.resume(); } catch { /* no sound here */ } }
+export const audio = () => { if (!ctx) { try { ctx = new AudioContext(); } catch { /* no sound here */ } } return ctx; };
 export function beep(times = 1, pitch = 660) {
   if (state.local.buzz) navigator.vibrate?.(Array(times * 2 - 1).fill(0).map((_, i) => (i % 2 ? 90 : 160)));
   if (!state.local.sound || !ctx) return;

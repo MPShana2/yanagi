@@ -6,7 +6,7 @@ const DB = 'yanagi';
 /** Settings that follow you to every device. */
 export const DEFAULTS = { week: DEFAULT_WEEK, rest: 90, restCore: 60, time: '' };
 /** Settings that belong to this device only. */
-export const LOCAL_DEFAULTS = { theme: 'auto', sound: true, buzz: true, guide: true, voice: true, voiceId: '', voiceRate: 1, pace: 1 };
+export const LOCAL_DEFAULTS = { theme: 'auto', sound: true, buzz: true, guide: true, voice: true, voiceId: '', voiceRate: 1, voiceLoud: 1, pace: 1 };
 export const state = { log: emptyLog(), gh: null, local: { ...LOCAL_DEFAULTS }, draft: null, update: null };
 export const settings = () => ({ ...DEFAULTS, ...state.log.settings.values });
 
@@ -41,6 +41,10 @@ async function saveLog(from) {
   bus?.postMessage('log'); emit(from);
 }
 const put = async (key, value) => { state[key] = value; await tx('readwrite', s => { value == null ? s.delete(key) : s.put(value, key); }); };
+
+/** Larger things that belong to this device, such as the instructor's recordings. */
+export const kept = key => tx('readonly', (s, o) => { s.get(key).onsuccess = e => { o.v = e.target.result; }; }).then(o => o.v);
+export const keep = (key, value) => tx('readwrite', s => s.put(value, key));
 
 const stamp = old => Math.max(Date.now(), (old?.u ?? 0) + 1);
 /** Save one record. `part` is sessions, steps, checks, habits, ticks or goals. */

@@ -10,6 +10,9 @@ import { scene, clockwork } from '../js/figure.js';
 import { shapeOf } from '../js/trainer.js';
 import { workoutScript, miniScript, length, talk } from '../js/script.js';
 import { runner } from '../js/runner.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { sentences } from '../js/script.js';
+import { everyLine } from '../tools/lines.mjs';
 
 const log = (sessions = [], steps = {}) => ({ ...emptyLog(), steps, sessions: Object.fromEntries(sessions.map((s, i) => [`a${i}`, { k: 'strength', t0: i, u: i + 1, ...s }])) });
 
@@ -131,4 +134,15 @@ test('bests, the monthly look back and challenges', () => {
   const minis = c.challenge(l, ch('minis'), { d: '2027-01-01' }, now); assert.deepEqual([minis.n, minis.of, minis.done, minis.over, minis.daysLeft], [1, 20, false, false, 21]);
   assert.equal(c.challenge(l, ch('minis'), { d: '2027-01-01' }, new Date(2027, 1, 5)).over, true); assert.equal(c.challenge(l, ch('toes'), { d: '2027-01-01' }, now).done, false);
   const up = c.challenge(l, ch('pullup'), { d: '2027-01-01' }, now); assert.equal(up.of, 4); assert.equal(up.done, false); l.sessions.z = { k: 'strength', d: '2027-01-09', t0: 9, t1: 10, u: 9, ex: { pull: { s: 'pullup', r: [1] } } }; assert.equal(c.challenge(l, ch('pullup'), { d: '2027-01-01' }, now).done, true);
+});
+test('every voice has a recording of every line, and they fit in the time there is', () => {
+  const lines = everyLine(), dir = new URL('../voice/', import.meta.url), packs = readdirSync(dir).filter(f => f.endsWith('.bin')); assert.deepEqual(packs.sort(), ['emma.bin', 'heart.bin', 'michael.bin']);
+  for (const f of packs) {
+    const b = readFileSync(new URL(f, dir)), n = b.readUInt32LE(0), index = JSON.parse(b.subarray(4, 4 + n)).lines, data = b.subarray(4 + n);
+    for (const t of lines) { assert.ok(index[t], `${f} is missing “${t}”`); const [at, size] = index[t]; assert.equal(data.toString('latin1', at, at + 4), 'OggS'); assert.ok(at + size <= data.length); }
+    const secs = text => sentences(text).reduce((x, s) => x + index[s][2] / 1000 + 0.18, 0);
+    for (let level = 0; level < 7; level++) for (const sets of [1, 3]) { const steps = Object.fromEntries(p.LADDER_KEYS.map(k => [k, { s: p.LADDERS[k].steps[Math.min(level, p.LADDERS[k].steps.length - 1)].id, u: 1 }])), l = log([], steps);
+      for (const q of [...workoutScript(fresh(l, sets), { rest: 45, restCore: 45 }), ...p.MINIS.flatMap(m => miniScript(m, l))]) { const first = q.cues[0], next = q.cues[1]; if (q.kind !== 'work' && next) assert.ok(first.t + (q.kind === 'rest' ? index['New best'][2] / 1000 : 0) + secs(first.say) <= next.t, `${f} ${q.id}: “${first.say}” runs ${(first.t + secs(first.say) - next.t).toFixed(1)} s over`); if (q.pace) for (const c of q.cues.slice(0, -2)) assert.ok(secs(c.say) < q.pace + 0.2, `${f} ${c.say}`); } }
+    for (const s of p.STRETCHES) assert.ok(secs(`${s.n}. ${s.c.join(' ')} First side.`) < Math.max(12, Math.ceil(talk(`${s.n}. ${s.c.join(' ')}`) + 1)) + 0.5, `${f} ${s.id}`);
+  }
 });

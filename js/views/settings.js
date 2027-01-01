@@ -3,7 +3,9 @@ import { state, settings } from '../store.js';
 import * as sync from '../sync.js';
 import { encode, decode } from '../merge.js';
 import { iso } from '../coach.js';
-import { say, hush, voices, canSpeak } from '../voice.js';
+import { say, hush, voices, chosen, loadVoice, RECORDED } from '../voice.js';
+import { PHRASES } from '../script.js';
+import { wake } from '../timer.js';
 import { h, toast, dialog, VERSION } from '../ui.js';
 
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
@@ -55,11 +57,18 @@ function syncBox() {
     h('button.link', { type: 'button', onclick: async () => { if (await dialog('Disconnect this device?', h('p', 'Your log stays here and in the repo, but they stop syncing.'), [['', 'Cancel', '.plain'], ['ok', 'Disconnect', '.danger']]) === 'ok') { await store.setGh(null); sync.syncNow(); redraw(); } } }, 'Disconnect')));
 }
 function voiceCard(local) {
-  const pick = (key, label, list, now) => h('label.field', label, h('select', { name: key, onchange: async e => { await store.setLocal(key, typeof now === 'number' ? Number(e.target.value) : e.target.value); if (key !== 'pace') hear(); } }, list.map(([v, t]) => h('option', { value: String(v), selected: v === now }, t))));
-  const hear = () => { hush(); say('Squat. Set 2 of 3, 6 reps. Push your knees out in line with your toes. Three. Two. One. Go.', { always: true }); };
-  const fields = h('div.fields'), draw = () => fields.replaceChildren(pick('voiceId', 'Voice', [['', 'Best match on this device'], ...voices().map(v => [v.voiceURI, `${v.name.replace(/^Microsoft |^Google /, '')} (${v.lang})`])], state.local.voiceId), pick('voiceRate', 'Talking speed', [[0.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']], state.local.voiceRate), pick('pace', 'Counting speed', [[1.25, 'Slower'], [1, 'Normal'], [0.85, 'Faster']], state.local.pace));
+  const note = h('p.quiet', { role: 'status' }), fields = h('div.fields');
+  const hear = async () => { wake(); hush(); if (chosen() && !await ready()) return; say(PHRASES.sample, { always: true }); };
+  /** Fetches the recordings if they aren't on this device yet. */
+  const ready = async () => { const slow = setTimeout(() => { note.textContent = 'Downloading the voice, about 2.5 MB…'; }, 300), ok = await loadVoice(); clearTimeout(slow); note.textContent = ok ? 'Saved on this device, so it works offline.' : 'The recording couldn’t be downloaded, so this device’s own voice is used until it can.'; return ok || (say(PHRASES.sample, { always: true }), false); };
+  const pick = (key, label, list, now, after) => h('label.field', label, h('select', { name: key, onchange: async e => { await store.setLocal(key, typeof now === 'number' ? Number(e.target.value) : e.target.value); await after?.(); } }, list));
+  const option = now => ([v, t]) => h('option', { value: String(v), selected: v === now }, t);
+  const draw = () => { const own = voices(), rec = chosen(), L = state.local; note.textContent = rec ? 'A natural AI voice, recorded for Yanagi. Each one is about 2.5 MB and downloads once.' : 'This voice comes with your device, so it works offline.';
+    fields.replaceChildren(...[pick('voiceId', 'Voice', [h('optgroup', { label: 'Natural' }, RECORDED.map(([id, t]) => option(rec ? `rec:${rec}` : '')([`rec:${id}`, t]))), own.length > 0 && h('optgroup', { label: 'On this device' }, own.map(v => option(L.voiceId)([v.voiceURI, `${v.name.replace(/^Microsoft /, '')} (${v.lang})`])))].filter(Boolean), '', async () => { draw(); await hear(); }),
+      rec ? pick('voiceLoud', 'Voice volume', [[1, 'Normal'], [1.6, 'Louder'], [2.4, 'Loudest, for over music']].map(option(L.voiceLoud)), 1, hear) : pick('voiceRate', 'Talking speed', [[0.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']].map(option(L.voiceRate)), 1, hear),
+      pick('pace', 'Counting speed', [[1.25, 'Slower'], [1, 'Normal'], [0.85, 'Faster']].map(option(L.pace)), 1)]); };
   draw(); globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (fields.isConnected && !fields.contains(document.activeElement)) draw(); }, { once: true });
-  return h('section.card', h('h2', 'Instructor'), canSpeak() ? [local('guide', 'Talk me through workouts'), local('voice', 'Speak out loud, in workouts, minis and stretching'), fields, h('p.quiet', 'The voices come from this device, so they work offline. These choices stay on this device.'), h('div.actions', h('button.plain', { type: 'button', onclick: hear }, 'Hear it'))] : h('p', 'This browser can’t speak. The instructor will beep instead.'));
+  return h('section.card', h('h2', 'Instructor'), local('guide', 'Talk me through workouts'), local('voice', 'Speak out loud, in workouts, minis and stretching'), fields, note, h('div.actions', h('button.plain', { type: 'button', onclick: hear }, 'Hear it')), h('p.quiet', 'These choices stay on this device.'));
 }
 export function settingsView(install) {
   const local = (key, text) => h('label.tick', h('input', { type: 'checkbox', checked: state.local[key], onchange: e => store.setLocal(key, e.target.checked) }), h('span', text));

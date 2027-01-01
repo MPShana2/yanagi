@@ -1,6 +1,6 @@
 // Small helpers for building screens. All text goes in as text, never as HTML.
 import { bandName, bandLoad, videoFor } from './plan.js';
-export const VERSION = '1.4.0'; // the same as in sw.js
+export const VERSION = '1.5.0'; // the same as in sw.js
 
 export function h(tag, props, ...kids) {
   const [name, ...cls] = tag.split('.'), el = document.createElement(name || 'div');

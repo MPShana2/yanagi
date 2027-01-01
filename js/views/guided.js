@@ -2,12 +2,12 @@
 import { state, settings, saveDraft, record, remove, newId, setLocal } from '../store.js';
 import { LADDERS, BLOCKS, MINIS, stepIndex } from '../plan.js';
 import { bestSet, current, iso, live } from '../coach.js';
-import { workoutScript, miniScript, miniOf, length } from '../script.js';
+import { workoutScript, miniScript, miniOf, length, PHRASES } from '../script.js';
 import { runner } from '../runner.js';
 import { MOVES } from '../moves.js';
 import { figure } from '../figure.js';
 import { beep, wake } from '../timer.js';
-import { say, hush, canSpeak } from '../voice.js';
+import { say, hush, canSpeak, prepare, loadVoice } from '../voice.js';
 import { h, icon, svg, clock, plural, toast } from '../ui.js';
 
 const again = () => dispatchEvent(new Event('hashchange'));
@@ -19,11 +19,13 @@ function player(parts, at, own) {
   const big = h('output.big'), arc = svg('circle', { cx: 120, cy: 120, r: R, class: 'arc', 'stroke-dasharray': C }), togo = h('p.quiet');
   let begun = false;
   const run = runner(parts, {
-    part: () => { own.at?.(run.part); draw(); },
-    say: (cue, p) => { say((cue.best && own.praise?.(p.after)) ? `New best. ${cue.say}` : cue.say, { now: cue.now }); if (!state.local.voice || !canSpeak()) { if (/^[123]$/.test(cue.say) && p.kind !== 'work') beep(1, 660); else if (cue.t === 0) beep(1, 880); } },
+    part: (p, i) => { own.at?.(p); soon(i); draw(); },
+    say: (cue, p) => { say((cue.best && own.praise?.(p.after)) ? `${PHRASES.best} ${cue.say}` : cue.say, { now: cue.now }); if (!state.local.voice || !canSpeak()) { if (/^[123]$/.test(cue.say) && p.kind !== 'work') beep(1, 660); else if (cue.t === 0) beep(1, 880); } },
     done: p => { if (p.kind === 'work' && (!state.local.voice || !canSpeak())) beep(2, 880); own.done(p); },
     over: () => { hush(); own.over(root); },
   }, { at });
+  /** Gets this part's lines and the next one's ready to play. */
+  const soon = i => prepare([PHRASES.best, ...parts.slice(i, i + 2).flatMap(p => p.cues.map(c => c.say))]);
   const show = p => { const key = `${p.fig}${!!p.flip}`; if (!moving.has(key)) moving.set(key, figure(p.fig, p.name, { flip: !!p.flip }));
     const box = moving.get(key), all = MOVES[p.fig].go.reduce((n, g) => n + g[1], 0); box.follow = p.pace ? () => run.part === p ? run.gone % p.pace / p.pace * all : null : null; return box; };
   function face() {
@@ -47,7 +49,7 @@ function player(parts, at, own) {
           p.kind !== 'work' ? h('button.plain', { type: 'button', 'data-k': 'more', onclick: () => { run.add(30); draw(); } }, '+30 s') : own.stop && begun && h('button.plain', { type: 'button', 'data-k': 'stop', onclick: () => { own.stop(p, run.gone); skip(); } }, 'Stop here'),
           h('button.plain', { type: 'button', onclick: skip, 'aria-label': 'Skip ahead' }, icon('next')))));
   }
-  draw(); own.at?.(run.part);
+  draw(); own.at?.(run.part); loadVoice().then(() => { if (run.part) { soon(run.i); if (!begun) draw(); } });
   const tick = setInterval(() => { run.tick(); if (run.part) face(); }, 100);
   root.cleanup = () => { clearInterval(tick); hush(); own.close?.(); };
   return root;
@@ -76,7 +78,7 @@ export function guidedWorkout() {
       const nudge = x => { log(s, Math.max(0, n + x)); draw(); };
       return h('div.fix', h('span', `${step.n}: `, h('b', `${n} ${step.hold ? 's' : n === 1 ? 'rep' : 'reps'} logged`)), h('button.plain', { type: 'button', 'aria-label': `${by} less`, onclick: () => nudge(-by) }, '−'), h('button.plain', { type: 'button', 'aria-label': `${by} more`, onclick: () => nudge(by) }, '+')); },
     extra: p => h('button.link', { type: 'button', onclick: async () => { hush(); d.guided = false; d.part = null; d.sec = SECTION.indexOf(p.sec); await save(); again(); } }, 'Log it myself instead'),
-    async over() { d.guided = false; d.part = null; d.sec = SECTION.length; await save(); say('That’s everything. Well done. Pick up your phone when you’re ready, and save your workout.'); again(); },
+    async over() { d.guided = false; d.part = null; d.sec = SECTION.length; await save(); say(PHRASES.over); again(); },
   });
 }
 
@@ -102,7 +104,7 @@ export function miniView(id) {
     title: () => m.n, leaving: 'Leave without saving', leave: () => { location.hash = '#/today'; }, done: p => { if (p.kind === 'work') worked++; },
     async over(root) {
       const key = newId(), day = iso(new Date());
-      if (worked) { await record('sessions', key, { k: 'mini', m: m.id, d: day, t0, t1: Date.now() }); say('Done. Nice work.'); }
+      if (worked) { await record('sessions', key, { k: 'mini', m: m.id, d: day, t0, t1: Date.now() }); say(PHRASES.mini); }
       const n = minisOn(day).length;
       root.replaceChildren(h('header.runner', h('button.round', { type: 'button', 'aria-label': 'Back to Today', onclick: own.leave }, icon('close'))), h('div.stack', h('h1', { tabindex: '-1' }, worked ? 'Nice, that’s done' : 'Nothing finished yet'), h('p', worked ? `${m.n} is saved. That’s ${plural(n, 'mini')} today.` : 'Go back and let a part run to the end.'),
         h('div.actions', h('a.button', { href: '#/today' }, 'Back to Today'), worked > 0 && h('button.link', { type: 'button', onclick: async () => { await remove('sessions', key); location.hash = '#/today'; toast('Mini session removed.'); } }, 'Don’t count it'))));
